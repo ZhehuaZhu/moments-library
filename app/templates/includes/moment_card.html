@@ -13,6 +13,11 @@
                         <span class="badge badge--category">{{ folder.name }}</span>
                     {% endfor %}
                 {% endif %}
+                {% if moment.plan %}
+                    <a class="badge badge--edit" href="{{ url_for('plans.detail', plan_id=moment.plan.id) }}">
+                        {{ ('计划' if current_lang == 'zh' else 'Plan') ~ ': ' ~ moment.plan.title }}
+                    </a>
+                {% endif %}
                 {% if moment.is_edited and not recycle_view %}
                     <span class="badge badge--edit">{{ t('feed.edited') }}</span>
                 {% endif %}

@@ -65,6 +65,9 @@
                     data-preview-title="{{ attachment.original_name }}"
                     data-preview-mime="{{ attachment.mime_type }}"
                     data-preview-group="moment-{{ moment.id }}"
+                    {% if attachment.media_kind == 'image' and attachment.has_original_asset %}
+                        data-preview-original-src="{{ url_for('static', filename=attachment.original_asset_path) }}"
+                    {% endif %}
                     aria-label="Preview {{ attachment.original_name }}"
                 >
                     {% if attachment.media_kind == 'image' %}

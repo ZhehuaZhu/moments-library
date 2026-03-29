@@ -7,30 +7,29 @@
 
 {% block content %}
 <section class="music-library-page">
-    <section class="page-header page-header--music-library">
-        <div class="music-library-page__hero">
-            <p class="eyebrow">{{ t('common.library') }}</p>
-            <h1>{{ module_labels.music }}</h1>
-        </div>
-        <div class="music-library-page__toolbar">
-            <div class="page-header__stats music-library-page__stats">
+    <section class="page-header page-header--shelf page-header--music-library">
+        <div class="music-library-header-bar module-header-bar">
+            <div class="music-library-header-bar__title module-header-bar__title">
+                <h1>{{ module_labels.music }}</h1>
+            </div>
+            <div class="music-library-header-bar__meta module-header-bar__meta">
                 <span class="stat-chip">{{ t('counts.tracks', count=result_count) }}</span>
                 <span class="stat-chip stat-chip--accent">{{ t('counts.notes', count=music_stats.notes) }}</span>
+                {% if can_manage %}
+                    <button
+                        type="button"
+                        class="icon-button icon-button--ghost music-library-page__create-button module-header-bar__add"
+                        data-open-folder-panel="track-create"
+                        aria-haspopup="dialog"
+                        aria-controls="track-create-panel"
+                        aria-expanded="false"
+                        aria-label="{{ t('music.add_track') }}"
+                        title="{{ t('music.add_track') }}"
+                    >
+                        <span aria-hidden="true">+</span>
+                    </button>
+                {% endif %}
             </div>
-            {% if can_manage %}
-                <button
-                    type="button"
-                    class="icon-button icon-button--ghost music-library-page__create-button"
-                    data-open-folder-panel="track-create"
-                    aria-haspopup="dialog"
-                    aria-controls="track-create-panel"
-                    aria-expanded="false"
-                    aria-label="{{ t('music.add_track') }}"
-                    title="{{ t('music.add_track') }}"
-                >
-                    <span aria-hidden="true">+</span>
-                </button>
-            {% endif %}
         </div>
     </section>
 

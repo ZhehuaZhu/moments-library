@@ -8,7 +8,9 @@ const moduleLoaders = {
     geolocation: () => import("./geolocation.js"),
     library: () => import("./library.js"),
     footprints: () => import("./footprints.js"),
+    plans: () => import("./plans.js"),
     pjax: () => import("./pjax.js"),
+    backgroundPublishUi: () => import("./background-publish-ui.js"),
 };
 
 const bootstrapEntries = [
@@ -48,6 +50,11 @@ const bootstrapEntries = [
         selector: "[data-footprints-map], [data-footprints-shell]",
         module: "footprints",
         init: "initFootprintsMap",
+    },
+    {
+        selector: "[data-plans-shell], [data-plan-status-button], [data-plan-task-toggle]",
+        module: "plans",
+        init: "initPlansModule",
     },
 ];
 
@@ -105,6 +112,9 @@ export async function initApp() {
     const { initBodyFade, initLaunchScreen } = await loadModule("ui");
     initBodyFade();
     initLaunchScreen();
+
+    const { initBackgroundPublishUi } = await loadModule("backgroundPublishUi");
+    initBackgroundPublishUi();
 
     await bootstrapPage();
 

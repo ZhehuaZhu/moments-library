@@ -112,8 +112,9 @@ export function initMediaViewer() {
     const previousButton = modal.querySelector("[data-media-viewer-prev]");
     const nextButton = modal.querySelector("[data-media-viewer-next]");
     const counter = modal.querySelector("[data-media-viewer-counter]");
+    const originalLink = modal.querySelector("[data-media-viewer-original-link]");
 
-    if (!body || !previousButton || !nextButton || !counter) {
+    if (!body || !previousButton || !nextButton || !counter || !originalLink) {
         return;
     }
 
@@ -232,6 +233,7 @@ export function initMediaViewer() {
         const src = trigger.dataset.previewSrc || "";
         const fileTitle = trigger.dataset.previewTitle || "Attachment Preview";
         const mimeType = trigger.dataset.previewMime || "";
+        const originalSrc = trigger.dataset.previewOriginalSrc || "";
         const payload = trigger.previewPayload || {};
 
         if (!kind || !src) {
@@ -244,6 +246,14 @@ export function initMediaViewer() {
         counter.textContent = `${activeIndex + 1} / ${activeItems.length}`;
         previousButton.disabled = activeIndex <= 0;
         nextButton.disabled = activeIndex >= activeItems.length - 1;
+        if (originalLink instanceof HTMLAnchorElement) {
+            originalLink.hidden = !(kind === "image" && originalSrc);
+            if (!originalLink.hidden) {
+                originalLink.href = originalSrc;
+            } else {
+                originalLink.removeAttribute("href");
+            }
+        }
 
         const loading = document.createElement("div");
         loading.className = "media-viewer__loading";

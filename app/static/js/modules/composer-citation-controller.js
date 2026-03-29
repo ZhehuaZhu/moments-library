@@ -329,6 +329,11 @@ export function createComposerCitationController({
     void loadCitationResults();
 
     return {
+        clearSelection: () => {
+            selectedCitation = null;
+            renderSelectedCitation();
+            onSelectionChange();
+        },
         getSelectedCitation: () => selectedCitation,
         renderSelectedCitation,
         syncCitationFields,

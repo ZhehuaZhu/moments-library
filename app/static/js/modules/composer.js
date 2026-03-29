@@ -1,7 +1,12 @@
 import { bindLocationResolver } from "./geolocation.js";
+import {
+    isBackgroundPublishActive,
+    startBackgroundMomentPublish,
+} from "./background-publish.js";
 import { createComposerCitationController } from "./composer-citation-controller.js";
 import { createComposerCrossPostController } from "./composer-cross-post-controller.js";
 import { createComposerFileController } from "./composer-file-controller.js";
+import { buildMomentPublishPayload } from "./image-upload-pipeline.js";
 
 let composerController = null;
 
@@ -53,6 +58,11 @@ export function initComposerModal() {
     const panelCloseButtons = modal.querySelectorAll("[data-close-composer-panel]");
     const locationActionButton = modal.querySelector('[data-action="resolve-location"]');
     const submitState = modal.querySelector("[data-composer-submit-state]");
+    const imageUploadModeShell = modal.querySelector("[data-image-upload-mode-shell]");
+    const imageUploadModeToggle = modal.querySelector("[data-image-upload-mode-toggle]");
+    const imageUploadModeField = modal.querySelector("[data-image-upload-mode-field]");
+    const planIdField = modal.querySelector("[data-plan-id-field]");
+    const planContext = modal.querySelector("[data-plan-context]");
     const composerPanels = new Map(
         Array.from(modal.querySelectorAll("[data-composer-panel]"))
             .filter((panel) => panel instanceof HTMLElement)
@@ -68,6 +78,50 @@ export function initComposerModal() {
     const submitPendingHint =
         form?.dataset.submitPendingHint ||
         "Uploading now. Media previews will keep processing in the background.";
+
+    function resetComposerState() {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        form.reset();
+        fileController?.reset();
+        citationController?.clearSelection();
+        modal.querySelectorAll("[data-location-status]").forEach((node) => {
+            if (node instanceof HTMLElement) {
+                node.textContent = "";
+                node.hidden = true;
+            }
+        });
+        if (planIdField instanceof HTMLInputElement) {
+            planIdField.value = "";
+        }
+        if (planContext instanceof HTMLElement) {
+            planContext.textContent = "";
+            planContext.hidden = true;
+        }
+        closeComposerPanels();
+        crossPostController.render();
+        setSubmittingState(false);
+        syncImageUploadModeUi();
+    }
+
+    function syncImageUploadModeUi() {
+        const selectedFiles = fileController?.getSelectedFiles() || [];
+        const hasImages = selectedFiles.some((entry) => entry.kind === "image");
+        if (imageUploadModeShell instanceof HTMLElement) {
+            imageUploadModeShell.hidden = !hasImages;
+        }
+
+        if (!hasImages && imageUploadModeField instanceof HTMLInputElement) {
+            imageUploadModeField.value = "fast";
+        }
+
+        if (imageUploadModeToggle instanceof HTMLInputElement) {
+            const isOriginalPriority = imageUploadModeField?.value === "original_priority";
+            imageUploadModeToggle.checked = hasImages && isOriginalPriority;
+        }
+    }
 
     function setSubmittingState(isSubmitting) {
         if (!(form instanceof HTMLFormElement)) {
@@ -157,7 +211,10 @@ export function initComposerModal() {
         previewSection,
         previewList,
         signal,
-        onFilesChange: () => crossPostController.render(),
+        onFilesChange: () => {
+            crossPostController.render();
+            syncImageUploadModeUi();
+        },
     });
 
     citationController = createComposerCitationController({
@@ -176,13 +233,31 @@ export function initComposerModal() {
         onPickCitation: () => closeComposerPanels(),
     });
 
-    const openModal = () => {
+    const openModal = (event) => {
         document.body.classList.remove("is-sidebar-open");
         disclosureSections.forEach((section) => {
             section.removeAttribute("open");
         });
         closeComposerPanels();
         setSubmittingState(false);
+        const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+        const planId = trigger?.dataset.planId || "";
+        const planTitle = trigger?.dataset.planTitle || "";
+        if (planIdField instanceof HTMLInputElement) {
+            planIdField.value = planId;
+        }
+        if (planContext instanceof HTMLElement) {
+            if (planId && planTitle) {
+                planContext.hidden = false;
+                const isChinese = (document.documentElement.lang || "").toLowerCase().startsWith("zh");
+                planContext.textContent = isChinese
+                    ? `将记录到计划：${planTitle}`
+                    : `Recording to ${planTitle}`;
+            } else {
+                planContext.hidden = true;
+                planContext.textContent = "";
+            }
+        }
         modal.hidden = false;
         document.body.classList.add("is-modal-open");
         modal.querySelector("textarea")?.focus();
@@ -197,39 +272,48 @@ export function initComposerModal() {
         document.body.classList.remove("is-modal-open");
     };
 
-    async function submitComposerForm(event) {
+    function submitComposerForm(event) {
         if (!(form instanceof HTMLFormElement)) {
             return;
         }
 
         event.preventDefault();
+        if (isBackgroundPublishActive()) {
+            window.alert("Another publish is still running. Please wait a moment.");
+            return;
+        }
+
         fileController?.syncInputFiles();
         citationController?.syncCitationFields();
-        setSubmittingState(true);
+        const selectedFiles = fileController?.getSelectedFiles() || [];
+        const imageUploadMode = imageUploadModeField?.value || "fast";
+        const payloadPromise = buildMomentPublishPayload(form, selectedFiles, imageUploadMode);
 
-        try {
-            const formData = new FormData(form);
-            formData.delete("files");
-            for (const entry of fileController?.getSelectedFiles() || []) {
-                formData.append("files", entry.file, entry.file.name);
-            }
+        resetComposerState();
+        modal.hidden = true;
+        document.body.classList.remove("is-modal-open");
 
-            const response = await fetch(form.action, {
-                method: form.method || "POST",
-                body: formData,
-                credentials: "same-origin",
-                redirect: "follow",
-            });
-
-            if (!response.ok) {
-                throw new Error("Publishing failed.");
-            }
-
-            window.location.href = response.url || window.location.href;
-        } catch (_error) {
-            setSubmittingState(false);
-            window.alert("Publishing failed. Please try again.");
+        if (window.location.pathname !== "/") {
+            document.dispatchEvent(
+                new CustomEvent("app:navigate", {
+                    detail: {
+                        href: "/",
+                    },
+                })
+            );
         }
+
+        void payloadPromise
+            .then(({ formData, imageEntries }) =>
+                startBackgroundMomentPublish({
+                    url: form.action,
+                    formData,
+                    imageEntries,
+                })
+            )
+            .catch(() => {
+                window.alert("Publishing failed. Please try again.");
+            });
     }
 
     openButtons.forEach((button) => button.addEventListener("click", openModal, { signal }));
@@ -268,12 +352,20 @@ export function initComposerModal() {
     });
 
     form?.addEventListener("submit", submitComposerForm, { signal });
+    imageUploadModeToggle?.addEventListener("change", () => {
+        if (!(imageUploadModeField instanceof HTMLInputElement) || !(imageUploadModeToggle instanceof HTMLInputElement)) {
+            return;
+        }
+        imageUploadModeField.value = imageUploadModeToggle.checked ? "original_priority" : "fast";
+        syncImageUploadModeUi();
+    }, { signal });
 
     bindLocationResolver(modal);
     citationController.renderSelectedCitation();
     crossPostController.render();
     closeComposerPanels();
     setSubmittingState(false);
+    syncImageUploadModeUi();
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !modal.hidden) {

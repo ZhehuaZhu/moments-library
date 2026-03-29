@@ -21,7 +21,10 @@ else:  # pragma: no cover - used only when Pillow is unavailable
 
 
 MAX_SOURCE_EDGE = 3000
+MAX_DISPLAY_EDGE = 2560
 MAX_PREVIEW_EDGE = 1600
+DISPLAY_JPEG_QUALITY = 88
+DISPLAY_WEBP_QUALITY = 88
 JPEG_QUALITY = 86
 WEBP_QUALITY = 82
 
@@ -113,6 +116,39 @@ def optimize_uploaded_image(source_path: Path) -> int | None:
 
 
 def _generate_preview_asset(source_path: Path, upload_root: str, original_name: str):
+    return _generate_image_asset(
+        source_path,
+        upload_root,
+        original_name,
+        max_edge=MAX_PREVIEW_EDGE,
+        jpeg_quality=JPEG_QUALITY,
+        webp_quality=WEBP_QUALITY,
+        label="preview",
+    )
+
+
+def build_display_image_asset(source_path: Path, upload_root: str, original_name: str):
+    return _generate_image_asset(
+        source_path,
+        upload_root,
+        original_name,
+        max_edge=MAX_DISPLAY_EDGE,
+        jpeg_quality=DISPLAY_JPEG_QUALITY,
+        webp_quality=DISPLAY_WEBP_QUALITY,
+        label="display",
+    )
+
+
+def _generate_image_asset(
+    source_path: Path,
+    upload_root: str,
+    original_name: str,
+    *,
+    max_edge: int,
+    jpeg_quality: int,
+    webp_quality: int,
+    label: str,
+):
     if Image is None or RESAMPLING is None:
         return None
 
@@ -120,11 +156,11 @@ def _generate_preview_asset(source_path: Path, upload_root: str, original_name: 
     if image is None:
         return None
 
-    preview = _resize_image(image, MAX_PREVIEW_EDGE)
+    preview = _resize_image(image, max_edge)
     buffer = BytesIO()
 
     if _has_alpha(preview):
-        preview.save(buffer, format="WEBP", quality=WEBP_QUALITY, method=6)
+        preview.save(buffer, format="WEBP", quality=webp_quality, method=6)
         extension = ".webp"
         mime_type = "image/webp"
     else:
@@ -133,7 +169,7 @@ def _generate_preview_asset(source_path: Path, upload_root: str, original_name: 
         preview.save(
             buffer,
             format="JPEG",
-            quality=JPEG_QUALITY,
+            quality=jpeg_quality,
             optimize=True,
             progressive=True,
         )
@@ -141,7 +177,7 @@ def _generate_preview_asset(source_path: Path, upload_root: str, original_name: 
         mime_type = "image/jpeg"
 
     stem = Path(original_name).stem or "image"
-    preview_name = f"{stem}-preview{extension}"
+    preview_name = f"{stem}-{label}{extension}"
     return store_generated_asset(buffer.getvalue(), upload_root, preview_name, mime_type=mime_type)
 
 
@@ -160,9 +196,14 @@ def ensure_attachment_image_preview(attachment: Attachment, upload_root: str) ->
     if preview_exists:
         return []
 
-    optimized_size = optimize_uploaded_image(source_path)
-    if optimized_size is not None:
-        attachment.size_bytes = optimized_size
+    can_optimize_source = (
+        not attachment.original_relative_path
+        or attachment.original_relative_path != attachment.relative_path
+    )
+    if can_optimize_source:
+        optimized_size = optimize_uploaded_image(source_path)
+        if optimized_size is not None:
+            attachment.size_bytes = optimized_size
 
     preview_asset = _generate_preview_asset(source_path, upload_root, attachment.original_name)
     if preview_asset is None:

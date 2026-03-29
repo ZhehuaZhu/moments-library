@@ -64,6 +64,12 @@ def ensure_local_schema() -> None:
 
     if "moments" in existing_tables:
         moment_columns = {column["name"] for column in inspector.get_columns("moments")}
+        if "image_upload_mode" not in moment_columns:
+            db.session.execute(
+                text("ALTER TABLE moments ADD COLUMN image_upload_mode TEXT NOT NULL DEFAULT 'fast'")
+            )
+        if "plan_id" not in moment_columns:
+            db.session.execute(text("ALTER TABLE moments ADD COLUMN plan_id INTEGER"))
         if "cross_post_targets" not in moment_columns:
             db.session.execute(text("ALTER TABLE moments ADD COLUMN cross_post_targets TEXT"))
         if "country_code" not in moment_columns:
@@ -99,6 +105,18 @@ def ensure_local_schema() -> None:
 
     if "attachments" in existing_tables:
         attachment_columns = {column["name"] for column in inspector.get_columns("attachments")}
+        if "original_relative_path" not in attachment_columns:
+            db.session.execute(text("ALTER TABLE attachments ADD COLUMN original_relative_path TEXT"))
+        if "original_mime_type" not in attachment_columns:
+            db.session.execute(text("ALTER TABLE attachments ADD COLUMN original_mime_type TEXT"))
+        if "original_size_bytes" not in attachment_columns:
+            db.session.execute(text("ALTER TABLE attachments ADD COLUMN original_size_bytes INTEGER"))
+        if "original_uploaded_at" not in attachment_columns:
+            db.session.execute(text("ALTER TABLE attachments ADD COLUMN original_uploaded_at DATETIME"))
+        if "original_sync_status" not in attachment_columns:
+            db.session.execute(
+                text("ALTER TABLE attachments ADD COLUMN original_sync_status TEXT NOT NULL DEFAULT 'none'")
+            )
         if "preview_relative_path" not in attachment_columns:
             db.session.execute(text("ALTER TABLE attachments ADD COLUMN preview_relative_path TEXT"))
         if "preview_mime_type" not in attachment_columns:
@@ -208,6 +226,7 @@ def ensure_local_schema() -> None:
                 "CREATE INDEX IF NOT EXISTS ix_moments_citation_target_id ON moments (citation_target_id)"
             )
         )
+        db.session.execute(text("CREATE INDEX IF NOT EXISTS ix_moments_plan_id ON moments (plan_id)"))
     db.session.execute(
         text(
             """

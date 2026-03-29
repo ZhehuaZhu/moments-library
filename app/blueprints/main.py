@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import json
+from datetime import datetime
+
 from flask import (
     Blueprint,
     abort,
     current_app,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -23,6 +27,7 @@ from ..models import (
     Category,
     Moment,
     MomentRevision,
+    Plan,
     Track,
     User,
     VideoEntry,
@@ -54,9 +59,16 @@ from ..services.footprints import (
     ensure_moment_place_metadata,
     parse_place_form_data,
 )
-from ..services.i18n import LANGUAGE_COOKIE_NAME, normalize_language, translate
+from ..services.image_previews import build_display_image_asset
+from ..services.i18n import LANGUAGE_COOKIE_NAME, get_current_language, normalize_language, translate
 from ..services.media_jobs import queue_attachment_preview_generation
-from ..services.storage import UploadValidationError, cleanup_files, save_upload
+from ..services.storage import (
+    IMAGE_EXTENSIONS,
+    UploadValidationError,
+    cleanup_files,
+    resolve_storage_path,
+    save_upload,
+)
 
 main_bp = Blueprint("main", __name__)
 
@@ -124,6 +136,7 @@ def build_sidebar_context(
             else ""
         )
         or translate("module.feed"),
+        "plans": "计划" if get_current_language() == "zh" else "Plans",
         "books": (
             (workspace_owner.books_label or "").strip()
             if workspace_owner is not None
@@ -166,6 +179,7 @@ def build_sidebar_context(
         ).count()
     )
     book_count = Book.query.count()
+    plan_count = Plan.query.count()
     track_count = Track.query.count()
     video_count = VideoEntry.query.count()
     uncategorized_count = (
@@ -199,6 +213,7 @@ def build_sidebar_context(
         "total_count": total_count,
         "footprint_count": footprint_count,
         "book_count": book_count,
+        "plan_count": plan_count,
         "track_count": track_count,
         "video_count": video_count,
         "uncategorized_count": uncategorized_count,
@@ -221,6 +236,45 @@ def build_sidebar_context(
 def redirect_back(default_endpoint: str = "main.index"):
     target = request.form.get("next") or request.referrer
     return redirect(target or url_for(default_endpoint))
+
+
+def wants_background_publish_response() -> bool:
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+def normalize_image_upload_mode(raw_value: str | None) -> str:
+    value = (raw_value or "").strip().lower()
+    return value if value in {"fast", "original_priority"} else "fast"
+
+
+def parse_image_upload_plan(raw_value: str | None, expected_count: int) -> list[dict[str, str]]:
+    if not raw_value:
+        return [{} for _ in range(expected_count)]
+
+    try:
+        payload = json.loads(raw_value)
+    except json.JSONDecodeError:
+        return [{} for _ in range(expected_count)]
+
+    if not isinstance(payload, list):
+        return [{} for _ in range(expected_count)]
+
+    entries: list[dict[str, str]] = []
+    for item in payload[:expected_count]:
+        if isinstance(item, dict):
+            normalized: dict[str, str] = {}
+            for key in ("kind", "original_strategy", "original_name", "original_mime_type"):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    normalized[key] = value.strip()
+            entries.append(normalized)
+        else:
+            entries.append({})
+
+    while len(entries) < expected_count:
+        entries.append({})
+
+    return entries
 
 
 def queue_feed_media_previews(moments: list[Moment]) -> None:
@@ -267,6 +321,7 @@ def normalize_workspace_copy(value: str | None, limit: int) -> str | None:
 def load_feed_query(*, include_deleted: bool = False):
     query = Moment.query.options(
         selectinload(Moment.attachments),
+        selectinload(Moment.plan),
         selectinload(Moment.category),
         selectinload(Moment.categories),
         selectinload(Moment.author),
@@ -292,6 +347,7 @@ def apply_search_filter(query, search_query: str):
             Moment.citation_title.ilike(pattern),
             Moment.citation_subtitle.ilike(pattern),
             Moment.citation_excerpt.ilike(pattern),
+            Moment.plan.has(Plan.title.ilike(pattern)),
             Moment.attachments.any(Attachment.original_name.ilike(pattern)),
             Moment.categories.any(
                 or_(
@@ -313,6 +369,7 @@ def get_moment_or_404(moment_id: int, *, allow_deleted: bool = False) -> Moment:
     moment = (
         Moment.query.options(
             selectinload(Moment.attachments),
+            selectinload(Moment.plan),
             selectinload(Moment.category),
             selectinload(Moment.categories),
             selectinload(Moment.author),
@@ -536,18 +593,27 @@ def create_moment():
     content = (request.form.get("content") or "").strip()
     files = [file for file in request.files.getlist("files") if file and file.filename]
     requested_cross_posts = normalize_cross_post_targets(request.form.getlist("cross_post_targets"))
+    image_upload_mode = normalize_image_upload_mode(request.form.get("image_upload_mode"))
+    image_upload_plan = parse_image_upload_plan(request.form.get("image_upload_plan"), len(files))
 
     try:
         folders = resolve_folders(extract_folder_values(request.form))
         latitude = parse_optional_coordinate(request.form.get("latitude"))
         longitude = parse_optional_coordinate(request.form.get("longitude"))
         citation_target_id = request.form.get("citation_target_id", type=int)
+        plan_id = request.form.get("plan_id", type=int)
     except (ValueError, TypeError):
-        flash("Submitted data is invalid.", "error")
+        message = "Submitted data is invalid."
+        if wants_background_publish_response():
+            return jsonify({"error": message}), 400
+        flash(message, "error")
         return redirect_back()
 
     if (latitude is None) ^ (longitude is None):
-        flash("Location data is incomplete. Please fetch it again.", "error")
+        message = "Location data is incomplete. Please fetch it again."
+        if wants_background_publish_response():
+            return jsonify({"error": message}), 400
+        flash(message, "error")
         return redirect_back()
 
     location_label = (request.form.get("location_label") or "").strip() or None
@@ -557,16 +623,32 @@ def create_moment():
         citation_target_id,
     )
     if request.form.get("citation_kind") and citation_payload is None:
-        flash("The selected citation is no longer available. Pick it again.", "error")
+        message = "The selected citation is no longer available. Pick it again."
+        if wants_background_publish_response():
+            return jsonify({"error": message}), 400
+        flash(message, "error")
         return redirect_back()
 
     if not content and not files and citation_payload is None:
-        flash("Add text, upload at least one attachment, or cite something.", "error")
+        message = "Add text, upload at least one attachment, or cite something."
+        if wants_background_publish_response():
+            return jsonify({"error": message}), 400
+        flash(message, "error")
+        return redirect_back()
+
+    plan = db.session.get(Plan, plan_id) if plan_id else None
+    if plan_id and plan is None:
+        message = "Selected plan no longer exists."
+        if wants_background_publish_response():
+            return jsonify({"error": message}), 400
+        flash(message, "error")
         return redirect_back()
 
     moment = Moment(
         content=content or None,
+        image_upload_mode=image_upload_mode,
         author_id=current_user.id,
+        plan=plan,
         location_label=location_label,
         latitude=latitude,
         longitude=longitude,
@@ -585,23 +667,70 @@ def create_moment():
 
     saved_paths: list[str] = []
     queued_attachment_ids: list[int] = []
+    created_image_attachments: list[Attachment] = []
 
     try:
         db.session.add(moment)
         db.session.flush()
 
-        for file_storage in files:
+        for index, file_storage in enumerate(files):
             metadata = save_upload(file_storage, current_app.config["UPLOAD_FOLDER"])
             saved_paths.append(metadata["absolute_path"])
+            plan_entry = image_upload_plan[index] if index < len(image_upload_plan) else {}
+            original_name = plan_entry.get("original_name") or str(metadata["original_name"])
             attachment = Attachment(
                 moment=moment,
-                original_name=metadata["original_name"],
+                original_name=original_name,
                 stored_name=metadata["stored_name"],
                 relative_path=metadata["relative_path"],
                 mime_type=metadata["mime_type"],
                 media_kind=metadata["media_kind"],
                 size_bytes=metadata["size_bytes"],
             )
+
+            if attachment.media_kind == "image":
+                attachment.original_sync_status = "pending"
+                original_strategy = plan_entry.get("original_strategy") or (
+                    "ready" if image_upload_mode == "original_priority" else "shared"
+                )
+
+                if image_upload_mode == "original_priority":
+                    source_path = resolve_storage_path(
+                        current_app.config["UPLOAD_FOLDER"],
+                        str(metadata["relative_path"]),
+                    )
+                    display_asset = None
+                    if source_path.suffix.lower() in IMAGE_EXTENSIONS - {".gif"}:
+                        display_asset = build_display_image_asset(
+                            source_path,
+                            current_app.config["UPLOAD_FOLDER"],
+                            original_name,
+                        )
+                    if display_asset is not None:
+                        saved_paths.append(display_asset["absolute_path"])
+                        attachment.stored_name = str(display_asset["stored_name"])
+                        attachment.relative_path = str(display_asset["relative_path"])
+                        attachment.mime_type = str(display_asset["mime_type"])
+                        attachment.size_bytes = int(display_asset["size_bytes"])
+
+                    attachment.original_relative_path = str(metadata["relative_path"])
+                    attachment.original_mime_type = (
+                        plan_entry.get("original_mime_type") or str(metadata["mime_type"])
+                    )
+                    attachment.original_size_bytes = int(metadata["size_bytes"])
+                    attachment.original_uploaded_at = datetime.utcnow()
+                    attachment.original_sync_status = "ready"
+                elif original_strategy == "shared":
+                    attachment.original_relative_path = str(metadata["relative_path"])
+                    attachment.original_mime_type = (
+                        plan_entry.get("original_mime_type") or str(metadata["mime_type"])
+                    )
+                    attachment.original_size_bytes = int(metadata["size_bytes"])
+                    attachment.original_uploaded_at = datetime.utcnow()
+                    attachment.original_sync_status = "ready"
+
+                created_image_attachments.append(attachment)
+
             db.session.add(attachment)
 
         db.session.commit()
@@ -611,14 +740,27 @@ def create_moment():
             if attachment.media_kind in {"image", "video"}
         ]
         queue_attachment_preview_generation(queued_attachment_ids)
+        if wants_background_publish_response():
+            return jsonify(
+                {
+                    "ok": True,
+                    "moment_id": moment.id,
+                    "redirect_url": url_for("main.index"),
+                    "image_attachment_ids": [attachment.id for attachment in created_image_attachments],
+                }
+            )
         flash("Moment published.", "success")
     except UploadValidationError as error:
         db.session.rollback()
         cleanup_files(saved_paths)
+        if wants_background_publish_response():
+            return jsonify({"error": str(error)}), 400
         flash(str(error), "error")
     except Exception:
         db.session.rollback()
         cleanup_files(saved_paths)
+        if wants_background_publish_response():
+            return jsonify({"error": "Publishing failed. Please try again."}), 500
         flash("Publishing failed. Please try again.", "error")
 
     return redirect_back()
@@ -708,6 +850,7 @@ def moment_history(moment_id: int):
     moment = (
         Moment.query.options(
             selectinload(Moment.attachments),
+            selectinload(Moment.plan),
             selectinload(Moment.category),
             selectinload(Moment.categories),
             selectinload(Moment.author),

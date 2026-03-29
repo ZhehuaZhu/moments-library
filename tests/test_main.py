@@ -18,6 +18,9 @@ from app.models import (
     Category,
     Moment,
     MomentRevision,
+    Plan,
+    PlanEntry,
+    PlanTask,
     Track,
     TrackComment,
     User,
@@ -1276,6 +1279,340 @@ def test_moment_image_upload_generates_compressed_preview(admin_client, app):
         assert source_path.exists()
         assert preview_path.exists()
         assert attachment.size_bytes == source_path.stat().st_size
+
+
+def test_background_publish_response_returns_image_attachment_ids_for_fast_mode(admin_client, app):
+    response = admin_client.post(
+        "/moments",
+        data={
+            "content": "Fast publish with originals later.",
+            "image_upload_mode": "fast",
+            "image_upload_plan": json.dumps(
+                [
+                    {
+                        "kind": "image",
+                        "original_strategy": "backfill",
+                        "original_name": "first-shot.jpg",
+                        "original_mime_type": "image/jpeg",
+                    },
+                    {
+                        "kind": "document",
+                    },
+                    {
+                        "kind": "image",
+                        "original_strategy": "shared",
+                        "original_name": "second-shot.jpg",
+                        "original_mime_type": "image/jpeg",
+                    },
+                ]
+            ),
+            "files": [
+                (BytesIO(build_photo_bytes((1800, 1200))), "first-shot-display.jpg"),
+                (BytesIO(b"%PDF-1.4 demo"), "notes.pdf"),
+                (BytesIO(build_photo_bytes((1400, 900))), "second-shot.jpg"),
+            ],
+        },
+        headers={"X-Requested-With": "fetch"},
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["ok"] is True
+    assert len(payload["image_attachment_ids"]) == 2
+
+    with app.app_context():
+        attachments = Attachment.query.order_by(Attachment.id.asc()).all()
+        image_attachments = [attachment for attachment in attachments if attachment.media_kind == "image"]
+        assert [attachment.id for attachment in image_attachments] == payload["image_attachment_ids"]
+        assert image_attachments[0].original_name == "first-shot.jpg"
+        assert image_attachments[0].original_sync_status == "pending"
+        assert image_attachments[0].original_relative_path is None
+        assert image_attachments[1].original_name == "second-shot.jpg"
+        assert image_attachments[1].original_sync_status == "ready"
+        assert image_attachments[1].original_relative_path == image_attachments[1].relative_path
+
+
+def test_attachment_original_upload_endpoint_marks_image_ready(admin_client, app):
+    create_response = admin_client.post(
+        "/moments",
+        data={
+            "content": "Waiting for original upload.",
+            "image_upload_mode": "fast",
+            "image_upload_plan": json.dumps(
+                [
+                    {
+                        "kind": "image",
+                        "original_strategy": "backfill",
+                        "original_name": "hero.jpg",
+                        "original_mime_type": "image/jpeg",
+                    }
+                ]
+            ),
+            "files": [(BytesIO(build_photo_bytes((2200, 1400))), "hero-display.jpg")],
+        },
+        headers={"X-Requested-With": "fetch"},
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+    assert create_response.status_code == 200
+    attachment_id = create_response.get_json()["image_attachment_ids"][0]
+
+    upload_response = admin_client.post(
+        f"/api/attachments/{attachment_id}/original",
+        data={"file": (BytesIO(build_photo_bytes((3200, 2000))), "hero-original.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert upload_response.status_code == 200
+    assert upload_response.get_json()["ok"] is True
+
+    with app.app_context():
+        attachment = db.session.get(Attachment, attachment_id)
+        assert attachment is not None
+        assert attachment.original_sync_status == "ready"
+        assert attachment.original_relative_path is not None
+        assert attachment.original_relative_path != attachment.relative_path
+        assert attachment.original_uploaded_at is not None
+
+
+def test_original_priority_mode_preserves_original_and_uses_display_asset(admin_client, app):
+    response = admin_client.post(
+        "/moments",
+        data={
+            "content": "Original priority upload.",
+            "image_upload_mode": "original_priority",
+            "image_upload_plan": json.dumps(
+                [
+                    {
+                        "kind": "image",
+                        "original_strategy": "ready",
+                        "original_name": "gallery.jpg",
+                        "original_mime_type": "image/jpeg",
+                    }
+                ]
+            ),
+            "files": [(BytesIO(build_photo_bytes((3600, 2400))), "gallery.jpg")],
+        },
+        headers={"X-Requested-With": "fetch"},
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    attachment_id = payload["image_attachment_ids"][0]
+
+    with app.app_context():
+        moment = Moment.query.filter_by(content="Original priority upload.").one()
+        attachment = db.session.get(Attachment, attachment_id)
+        assert moment.image_upload_mode == "original_priority"
+        assert attachment is not None
+        assert attachment.original_sync_status == "ready"
+        assert attachment.original_relative_path is not None
+        assert attachment.original_relative_path != attachment.relative_path
+        assert attachment.mime_type in {"image/jpeg", "image/webp"}
+        assert attachment.preview_relative_path is not None
+
+
+def test_feed_media_preview_includes_original_image_when_available(admin_client, app):
+    create_response = admin_client.post(
+        "/moments",
+        data={
+            "content": "Original link on viewer.",
+            "image_upload_mode": "fast",
+            "image_upload_plan": json.dumps(
+                [
+                    {
+                        "kind": "image",
+                        "original_strategy": "backfill",
+                        "original_name": "viewer.jpg",
+                        "original_mime_type": "image/jpeg",
+                    }
+                ]
+            ),
+            "files": [(BytesIO(build_photo_bytes((2200, 1400))), "viewer-display.jpg")],
+        },
+        headers={"X-Requested-With": "fetch"},
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+    attachment_id = create_response.get_json()["image_attachment_ids"][0]
+
+    original_response = admin_client.post(
+        f"/api/attachments/{attachment_id}/original",
+        data={"file": (BytesIO(build_photo_bytes((3000, 1900))), "viewer-original.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert original_response.status_code == 200
+
+    page_response = admin_client.get("/")
+    assert page_response.status_code == 200
+    assert b"data-preview-original-src=" in page_response.data
+
+
+def test_admin_can_create_plan_and_public_can_view_it(admin_client, client, app):
+    response = admin_client.post(
+        "/plans",
+        data={
+            "title": "Spring Reading Sprint",
+            "description": "Finish the essays I marked last week.",
+            "due_date": "2026-04-10",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"Spring Reading Sprint" in response.data
+
+    with app.app_context():
+        plan = Plan.query.filter_by(title="Spring Reading Sprint").one()
+        assert plan.status == "active"
+        plan_id = plan.id
+
+    public_response = client.get(f"/plans/{plan_id}")
+    assert public_response.status_code == 200
+    assert b"Spring Reading Sprint" in public_response.data
+
+
+def test_plan_index_groups_by_status(admin_client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        db.session.add_all(
+            [
+                Plan(title="Active Plan", status="active", owner_id=owner.id),
+                Plan(title="Completed Plan", status="completed", owner_id=owner.id, completed_at=datetime.utcnow()),
+                Plan(title="Shelved Plan", status="shelved", owner_id=owner.id),
+            ]
+        )
+        db.session.commit()
+
+    response = admin_client.get("/plans")
+    assert response.status_code == 200
+    assert b"Active Plan" in response.data
+    assert b"Completed Plan" in response.data
+    assert b"Shelved Plan" in response.data
+    assert b"Active 1" in response.data
+    assert b"Completed 1" in response.data
+    assert b"Shelved 1" in response.data
+
+
+def test_plan_status_toggle_updates_completed_at(admin_client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        plan = Plan(title="Toggle Me", status="active", owner_id=owner.id)
+        db.session.add(plan)
+        db.session.commit()
+        plan_id = plan.id
+
+    complete_response = admin_client.patch(
+        f"/api/plans/{plan_id}/status",
+        json={"status": "completed"},
+    )
+    assert complete_response.status_code == 200
+
+    with app.app_context():
+        plan = db.session.get(Plan, plan_id)
+        assert plan.status == "completed"
+        assert plan.completed_at is not None
+
+    reopen_response = admin_client.patch(
+        f"/api/plans/{plan_id}/status",
+        json={"status": "active"},
+    )
+    assert reopen_response.status_code == 200
+
+    with app.app_context():
+        plan = db.session.get(Plan, plan_id)
+        assert plan.status == "active"
+        assert plan.completed_at is None
+
+
+def test_plan_task_toggle_updates_progress(admin_client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        plan = Plan(title="Task Plan", status="active", owner_id=owner.id)
+        db.session.add(plan)
+        db.session.flush()
+        task = PlanTask(plan_id=plan.id, content="Draft the outline", position=0)
+        db.session.add(task)
+        db.session.commit()
+        task_id = task.id
+
+    response = admin_client.patch(f"/api/plan-tasks/{task_id}/toggle", json={})
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["is_done"] is True
+    assert payload["completed_count"] == 1
+    assert payload["total_count"] == 1
+
+    with app.app_context():
+        task = db.session.get(PlanTask, task_id)
+        assert task.is_done is True
+        assert task.done_at is not None
+
+
+def test_plan_detail_timeline_merges_entries_and_linked_moments(admin_client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        plan = Plan(title="Plan Timeline", status="active", owner_id=owner.id)
+        db.session.add(plan)
+        db.session.flush()
+        entry = PlanEntry(plan_id=plan.id, owner_id=owner.id, entry_type="note", content="Started with a rough note.")
+        moment = Moment(content="Shared the first progress update.", author_id=owner.id, plan_id=plan.id)
+        db.session.add_all([entry, moment])
+        db.session.commit()
+        plan_id = plan.id
+
+    response = admin_client.get(f"/plans/{plan_id}")
+    assert response.status_code == 200
+    assert b"Started with a rough note." in response.data
+    assert b"Shared the first progress update." in response.data
+    assert b"Record Progress Moment" in response.data
+    assert f'data-plan-id="{plan_id}"'.encode() in response.data
+
+
+def test_linked_plan_moment_still_appears_in_main_feed(admin_client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        plan = Plan(title="Feed Linked Plan", status="active", owner_id=owner.id)
+        db.session.add(plan)
+        db.session.flush()
+        moment = Moment(content="Feed linked moment", author_id=owner.id, plan_id=plan.id)
+        db.session.add(moment)
+        db.session.commit()
+        plan_id = plan.id
+
+    response = admin_client.get("/")
+    assert response.status_code == 200
+    assert b"Feed linked moment" in response.data
+    assert f"/plans/{plan_id}".encode() in response.data
+
+
+def test_non_admin_cannot_mutate_plan_data(client, app):
+    with app.app_context():
+        owner = User.query.filter_by(username="admin").one()
+        plan = Plan(title="Protected Plan", status="active", owner_id=owner.id)
+        db.session.add(plan)
+        db.session.flush()
+        task = PlanTask(plan_id=plan.id, content="Private toggle", position=0)
+        db.session.add(task)
+        db.session.commit()
+        plan_id = plan.id
+        task_id = task.id
+
+    plan_response = client.patch(f"/api/plans/{plan_id}/status", json={"status": "completed"})
+    assert plan_response.status_code == 401
+
+    task_response = client.patch(f"/api/plan-tasks/{task_id}/toggle", json={})
+    assert task_response.status_code == 401
+
+    entry_response = client.post(
+        f"/plans/{plan_id}/entries",
+        data={"content": "Should not be allowed."},
+        follow_redirects=False,
+    )
+    assert entry_response.status_code == 302
 
 
 def test_feed_request_backfills_preview_for_existing_image_attachment(client, app):

@@ -1,5 +1,6 @@
 import { t } from "./i18n.js";
 import {
+    buildFileList,
     extensionForFile,
     fileSignature,
     previewKindForFile,
@@ -133,6 +134,9 @@ export function createComposerFileController({
     }
 
     function syncInputFiles() {
+        if (fileInput instanceof HTMLInputElement) {
+            buildFileList(fileInput, selectedFiles);
+        }
         updateFileSummary(modal, selectedFiles.length);
     }
 
@@ -492,6 +496,17 @@ export function createComposerFileController({
         openCameraPicker: () => triggerPicker(cameraInput),
         openDocumentPicker: () => triggerPicker(documentInput),
         openLibraryPicker: () => triggerPicker(libraryInput),
+        reset: () => {
+            selectedFiles.forEach((entry) => {
+                if (entry.objectUrl) {
+                    URL.revokeObjectURL(entry.objectUrl);
+                }
+            });
+            selectedFiles = [];
+            syncInputFiles();
+            renderPreviewList();
+            onFilesChange();
+        },
         renderPreviewList,
         syncInputFiles,
     };

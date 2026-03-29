@@ -3,19 +3,18 @@
 
 {% block content %}
 <section class="page-header page-header--shelf page-header--bookshelf">
-    <div class="bookshelf-header-bar">
-        <div class="bookshelf-header-bar__title">
-            <p class="eyebrow">{{ t('common.library') }}</p>
+    <div class="bookshelf-header-bar module-header-bar">
+        <div class="bookshelf-header-bar__title module-header-bar__title">
             <h1>{{ module_labels.books }}</h1>
         </div>
-        <div class="bookshelf-header-bar__meta">
+        <div class="bookshelf-header-bar__meta module-header-bar__meta">
             <span class="stat-chip">{{ t('counts.titles', count=result_count) }}</span>
             <span class="stat-chip">{{ t('book_status.reading') }} {{ reading_count }}</span>
             <span class="stat-chip stat-chip--accent">{{ t('book_status.finished') }} {{ finished_count }}</span>
             {% if can_manage %}
                 <button
                     type="button"
-                    class="button button--ghost button--compact bookshelf-header-bar__add"
+                    class="button button--ghost button--compact bookshelf-header-bar__add module-header-bar__add"
                     data-open-folder-panel="book-create"
                     aria-haspopup="dialog"
                     aria-controls="book-create-panel"

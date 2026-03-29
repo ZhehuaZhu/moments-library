@@ -15,8 +15,9 @@ from .blueprints.api import api_bp
 from .blueprints.auth import auth_bp
 from .blueprints.library import library_bp
 from .blueprints.main import main_bp
+from .blueprints.plans import plans_bp
 from .extensions import csrf, db, login_manager, migrate
-from .models import Book, Moment, Track, User, VideoEntry
+from .models import Book, Moment, Plan, Track, User, VideoEntry
 from .services.i18n import (
     LANGUAGE_COOKIE_NAME,
     LANGUAGE_OPTIONS,
@@ -80,6 +81,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "db": db,
             "User": User,
             "Moment": Moment,
+            "Plan": Plan,
             "Book": Book,
             "Track": Track,
             "VideoEntry": VideoEntry,
@@ -90,6 +92,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
 def register_blueprints(app: Flask) -> None:
     app.register_blueprint(main_bp)
+    app.register_blueprint(plans_bp)
     app.register_blueprint(library_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)

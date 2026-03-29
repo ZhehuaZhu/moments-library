@@ -83,6 +83,20 @@
                 </a>
 
                 <a
+                    class="nav-link {% if active_nav == 'plans' %}is-active{% endif %}"
+                    href="{{ url_for('plans.index', q=search_query or None) }}"
+                    title="{{ module_labels.plans }}"
+                >
+                    <span class="nav-link__icon nav-link__icon--feed">
+                        <span class="nav-link__glyph nav-link__glyph--feed"></span>
+                    </span>
+                    <span class="nav-link__text">
+                        <span class="nav-link__label">{{ module_labels.plans }}</span>
+                    </span>
+                    <strong>{{ plan_count }}</strong>
+                </a>
+
+                <a
                     class="nav-link {% if active_nav == 'books' %}is-active{% endif %}"
                     href="{{ url_for('library.books', q=search_query or None) }}"
                     title="{{ module_labels.books }}"

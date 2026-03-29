@@ -33,6 +33,8 @@ class User(UserMixin, db.Model):
 
     moments = db.relationship("Moment", back_populates="author", lazy="dynamic")
     revisions = db.relationship("MomentRevision", back_populates="editor", lazy="dynamic")
+    plans = db.relationship("Plan", back_populates="owner", lazy="dynamic")
+    plan_entries = db.relationship("PlanEntry", back_populates="owner", lazy="dynamic")
     books = db.relationship("Book", back_populates="owner", lazy="dynamic")
     book_annotations = db.relationship("BookAnnotation", back_populates="owner", lazy="dynamic")
     tracks = db.relationship("Track", back_populates="owner", lazy="dynamic")
@@ -68,6 +70,7 @@ class User(UserMixin, db.Model):
     def resolved_module_labels(self) -> dict[str, str]:
         return {
             "feed": self.resolved_feed_label,
+            "plans": "Plans",
             "books": self.resolved_books_label,
             "music": self.resolved_music_label,
             "videos": self.resolved_videos_label,
@@ -92,11 +95,89 @@ class Category(db.Model):
     moments = db.relationship("Moment", secondary=moment_folders, back_populates="categories")
 
 
+class Plan(db.Model):
+    __tablename__ = "plans"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    due_date = db.Column(db.Date, nullable=True, index=True)
+    status = db.Column(db.String(24), nullable=False, default="active", index=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    owner = db.relationship("User", back_populates="plans")
+    tasks = db.relationship(
+        "PlanTask",
+        back_populates="plan",
+        cascade="all, delete-orphan",
+        order_by="PlanTask.position.asc(), PlanTask.id.asc()",
+    )
+    entries = db.relationship(
+        "PlanEntry",
+        back_populates="plan",
+        cascade="all, delete-orphan",
+        order_by="PlanEntry.created_at.desc()",
+    )
+    moments = db.relationship(
+        "Moment",
+        back_populates="plan",
+        order_by="Moment.created_at.desc()",
+    )
+
+    @property
+    def task_count(self) -> int:
+        return len(self.tasks)
+
+    @property
+    def completed_task_count(self) -> int:
+        return sum(1 for task in self.tasks if task.is_done)
+
+    @property
+    def progress_ratio(self) -> float:
+        if not self.task_count:
+            return 0.0
+        return self.completed_task_count / self.task_count
+
+
+class PlanTask(db.Model):
+    __tablename__ = "plan_tasks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id"), nullable=False, index=True)
+    content = db.Column(db.String(255), nullable=False)
+    is_done = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    done_at = db.Column(db.DateTime, nullable=True)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    plan = db.relationship("Plan", back_populates="tasks")
+
+
+class PlanEntry(db.Model):
+    __tablename__ = "plan_entries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id"), nullable=False, index=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    entry_type = db.Column(db.String(24), nullable=False, default="note")
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    plan = db.relationship("Plan", back_populates="entries")
+    owner = db.relationship("User", back_populates="plan_entries")
+
+
 class Moment(db.Model):
     __tablename__ = "moments"
 
     id = db.Column(db.Integer, primary_key=True)
     content = db.Column(db.Text, nullable=True)
+    image_upload_mode = db.Column(db.String(24), nullable=False, default="fast")
     cross_post_targets = db.Column(db.Text, nullable=True)
     location_label = db.Column(db.String(255), nullable=True)
     latitude = db.Column(db.Float, nullable=True)
@@ -116,6 +197,7 @@ class Moment(db.Model):
     citation_excerpt = db.Column(db.Text, nullable=True)
     citation_href = db.Column(db.String(255), nullable=True)
     citation_cover_path = db.Column(db.String(255), nullable=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id"), nullable=True, index=True)
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=True, index=True)
     author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     is_deleted = db.Column(db.Boolean, nullable=False, default=False, index=True)
@@ -126,6 +208,7 @@ class Moment(db.Model):
     )
 
     author = db.relationship("User", back_populates="moments")
+    plan = db.relationship("Plan", back_populates="moments")
     category = db.relationship("Category", foreign_keys=[category_id])
     categories = db.relationship(
         "Category",
@@ -282,6 +365,11 @@ class Attachment(db.Model):
     relative_path = db.Column(db.String(255), nullable=False)
     mime_type = db.Column(db.String(120), nullable=False)
     media_kind = db.Column(db.String(20), nullable=False)
+    original_relative_path = db.Column(db.String(255), nullable=True)
+    original_mime_type = db.Column(db.String(120), nullable=True)
+    original_size_bytes = db.Column(db.Integer, nullable=True)
+    original_uploaded_at = db.Column(db.DateTime, nullable=True)
+    original_sync_status = db.Column(db.String(16), nullable=False, default="none")
     preview_relative_path = db.Column(db.String(255), nullable=True)
     preview_mime_type = db.Column(db.String(120), nullable=True)
     poster_relative_path = db.Column(db.String(255), nullable=True)
@@ -312,13 +400,26 @@ class Attachment(db.Model):
         return self.poster_relative_path
 
     @property
+    def original_asset_path(self) -> str | None:
+        return self.original_relative_path
+
+    @property
+    def has_original_asset(self) -> bool:
+        return bool(self.original_relative_path and self.original_sync_status == "ready")
+
+    @property
     def managed_relative_paths(self) -> list[str]:
         values = [
             self.relative_path,
+            self.original_relative_path,
             self.preview_relative_path,
             self.poster_relative_path,
         ]
-        return [value for value in values if value]
+        deduped: list[str] = []
+        for value in values:
+            if value and value not in deduped:
+                deduped.append(value)
+        return deduped
 
 
 class Book(db.Model):

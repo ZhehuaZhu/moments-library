@@ -5,9 +5,8 @@
             <div class="composer-header__copy">
                 <p class="eyebrow">{{ t('composer.new_moment') }}</p>
                 <h2 id="composer-modal-title">{{ t('composer.publish_new_moment') }}</h2>
-                <p class="helper-text composer-header__hint">{{ t('composer.write_placeholder') }}</p>
             </div>
-            <button type="button" class="icon-button icon-button--ghost" data-close-composer aria-label="{{ t('composer.close_composer') }}">
+            <button type="button" class="icon-button icon-button--ghost composer-header__close" data-close-composer aria-label="{{ t('composer.close_composer') }}">
                 &#10005;
             </button>
         </div>
@@ -23,62 +22,77 @@
             data-submit-pending-hint="{{ '正在上传内容，媒体预览会在后台继续处理。' if current_lang == 'zh' else 'Uploading now. Media previews will keep processing in the background.' }}"
         >
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="plan_id" value="" data-plan-id-field>
 
             <section class="composer-stage">
-                <label class="field composer-field composer-field--content">
-                    <textarea
-                        name="content"
-                        rows="5"
-                        class="input textarea textarea--composer"
-                        placeholder="{{ t('composer.write_placeholder') }}"
-                    ></textarea>
-                </label>
+                <div class="composer-surface">
+                    <label class="field composer-field composer-field--content">
+                        <textarea
+                            name="content"
+                            rows="5"
+                            class="input textarea textarea--composer"
+                            placeholder="{{ '写点今天想留下的片段…' if current_lang == 'zh' else 'Write something worth remembering...' }}"
+                        ></textarea>
+                    </label>
 
-                <input
-                    type="file"
-                    name="files"
-                    class="composer-input-hidden"
-                    data-file-input
-                    multiple
-                    accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,.pdf,.doc,.docx,.txt"
-                >
-                <input
-                    type="file"
-                    class="composer-input-hidden"
-                    data-library-input
-                    multiple
-                    accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm"
-                >
-                <input
-                    type="file"
-                    class="composer-input-hidden"
-                    data-document-input
-                    multiple
-                    accept=".pdf,.doc,.docx,.txt"
-                >
-                <input
-                    type="file"
-                    class="composer-input-hidden"
-                    data-camera-input
-                    accept="image/*,video/*"
-                    capture="environment"
-                >
+                    <input
+                        type="file"
+                        name="files"
+                        class="composer-input-hidden"
+                        data-file-input
+                        multiple
+                        accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,.pdf,.doc,.docx,.txt"
+                    >
+                    <input
+                        type="file"
+                        class="composer-input-hidden"
+                        data-library-input
+                        multiple
+                        accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm"
+                    >
+                    <input
+                        type="file"
+                        class="composer-input-hidden"
+                        data-document-input
+                        multiple
+                        accept=".pdf,.doc,.docx,.txt"
+                    >
+                    <input
+                        type="file"
+                        class="composer-input-hidden"
+                        data-camera-input
+                        accept="image/*,video/*"
+                        capture="environment"
+                    >
 
-                <div class="composer-stage__status">
-                    <div class="composer-citation__selected composer-citation__selected--inline" data-selected-citation hidden></div>
-                    <p class="helper-text composer-stage__location" data-location-status hidden></p>
-                </div>
-
-                <section class="composer-preview" data-composer-preview hidden>
-                    <div class="composer-preview__header">
-                        <strong>{{ t('composer.attachment_order') }}</strong>
-                        <p class="helper-text">{{ t('composer.drag_to_reorder') }}</p>
+                    <div class="composer-stage__status">
+                        <p class="helper-text composer-stage__plan-link" data-plan-context hidden></p>
+                        <div class="composer-citation__selected composer-citation__selected--inline" data-selected-citation hidden></div>
+                        <p class="helper-text composer-stage__location" data-location-status hidden></p>
                     </div>
-                    <div class="composer-file-list" data-composer-file-list></div>
+
+                <section class="composer-upload-mode" data-image-upload-mode-shell hidden>
+                    <input type="hidden" name="image_upload_mode" value="fast" data-image-upload-mode-field>
+                    <label class="composer-upload-mode__toggle">
+                        <input type="checkbox" data-image-upload-mode-toggle>
+                        <span class="composer-upload-mode__copy">
+                            <strong>{{ '原图优先' if current_lang == 'zh' else 'Prioritize Originals' }}</strong>
+                            <small>{{ '关闭时会先发展示图，原图随后在后台同步。' if current_lang == 'zh' else 'When off, the post appears sooner and originals sync in the background.' }}</small>
+                        </span>
+                    </label>
                 </section>
 
+                <section class="composer-preview" data-composer-preview hidden>
+                        <div class="composer-preview__header">
+                            <strong class="composer-preview__title">{{ t('composer.attachment_order') }}</strong>
+                            <small class="helper-text composer-stage__file-summary" data-file-summary hidden></small>
+                            <p class="helper-text composer-preview__hint">{{ t('composer.drag_to_reorder') }}</p>
+                        </div>
+                        <div class="composer-file-list" data-composer-file-list></div>
+                    </section>
+                </div>
+
                 <div class="composer-stage__footer">
-                    <small class="helper-text composer-stage__file-summary" data-file-summary hidden></small>
                     <div class="composer-quick-actions" role="toolbar" aria-label="Moment tools">
                         <button
                             type="button"
@@ -272,8 +286,8 @@
 
             <p class="helper-text composer-submit-state" data-composer-submit-state hidden></p>
             <div class="composer-actions composer-actions--sticky">
-                <button type="submit" class="button">{{ t('common.publish') }}</button>
-                <button type="button" class="button button--subtle" data-close-composer>{{ t('common.cancel') }}</button>
+                <button type="submit" class="button composer-actions__submit">{{ t('common.publish') }}</button>
+                <button type="button" class="button button--subtle composer-actions__cancel" data-close-composer>{{ t('common.cancel') }}</button>
             </div>
         </form>
     </section>

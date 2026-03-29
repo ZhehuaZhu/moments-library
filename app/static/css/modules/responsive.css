@@ -271,42 +271,58 @@
         align-self: center;
     }
 
-    .app-body.books-page .page-header--bookshelf {
-        padding: 16px;
-        border-radius: 24px;
+    .app-body.books-page .page-header--bookshelf,
+    .page-header.page-header--planshelf,
+    .page-header.page-header--music-library,
+    .page-header.page-header--video-library {
+        padding: 10px;
+        border-radius: 18px;
     }
 
-    .app-body.books-page .bookshelf-header-bar {
-        align-items: flex-start;
+    .module-header-bar,
+    .app-body.books-page .bookshelf-header-bar,
+    .plans-header-bar,
+    .music-library-header-bar,
+    .video-library-header-bar {
+        align-items: center;
         gap: 12px;
     }
 
-    .app-body.books-page .bookshelf-header-bar__title .eyebrow {
-        margin-bottom: 2px;
-        font-size: 0.62rem;
-        letter-spacing: 0.12em;
+    .module-header-bar__title h1,
+    .app-body.books-page .bookshelf-header-bar__title h1,
+    .plans-header-bar__title h1,
+    .music-library-header-bar__title h1,
+    .video-library-header-bar__title h1 {
+        font-size: 1.12rem;
     }
 
-    .app-body.books-page .bookshelf-header-bar__title h1 {
-        font-size: 1.46rem;
-    }
-
-    .app-body.books-page .bookshelf-header-bar__meta {
+    .module-header-bar__meta,
+    .app-body.books-page .bookshelf-header-bar__meta,
+    .plans-header-bar__meta,
+    .music-library-header-bar__meta,
+    .video-library-header-bar__meta {
         justify-content: flex-end;
         gap: 8px;
     }
 
-    .app-body.books-page .bookshelf-header-bar__meta .stat-chip {
-        min-height: 32px;
-        padding-inline: 10px;
-        font-size: 0.78rem;
+    .module-header-bar__meta .stat-chip,
+    .app-body.books-page .bookshelf-header-bar__meta .stat-chip,
+    .plans-header-bar__meta .stat-chip,
+    .music-library-header-bar__meta .stat-chip,
+    .video-library-header-bar__meta .stat-chip {
+        min-height: 26px;
+        padding-inline: 7px;
+        font-size: 0.66rem;
     }
 
-    .app-body.books-page .bookshelf-header-bar__add {
-        width: 38px;
-        min-height: 38px;
-        border-radius: 13px;
-        font-size: 1.35rem;
+    .module-header-bar__add,
+    .module-header-bar__control,
+    .app-body.books-page .bookshelf-header-bar__add,
+    .plans-header-bar__add {
+        width: 28px;
+        min-height: 28px;
+        border-radius: 9px;
+        font-size: 0.96rem;
     }
 
     .folder-panel--book-create {
@@ -498,58 +514,12 @@
         padding-inline: 14px;
     }
 
-    .page-header.page-header--music-library {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 12px;
-        gap: 8px;
-    }
-
-    .page-header.page-header--music-library .music-library-page__hero {
-        gap: 1px;
-    }
-
-    .page-header.page-header--music-library .music-library-page__hero .eyebrow {
-        font-size: 0.6rem;
-        letter-spacing: 0.08em;
-    }
-
-    .page-header.page-header--music-library .music-library-page__toolbar {
-        margin-left: auto;
-        flex-wrap: nowrap;
-        justify-content: flex-end;
-        gap: 6px;
-    }
-
-    .page-header.page-header--music-library .page-header__stats {
-        width: auto;
-        margin-inline: 0;
-        padding-inline: 0;
-        padding-bottom: 0;
-        overflow: visible;
-        gap: 4px;
-    }
-
-    .page-header.page-header--music-library .page-header__stats .stat-chip {
-        padding: 4px 7px;
-        font-size: 0.66rem;
-    }
-
-    .page-header.page-header--music-library .music-library-page__create-button {
-        width: 30px;
-        height: 30px;
-        min-height: 0;
-        min-width: 0;
-        border-radius: 9px;
-    }
-
-    .page-header.page-header--music-library .music-library-page__create-button span {
-        font-size: 1rem;
-    }
-
-    .page-header.page-header--music-library h1 {
-        font-size: clamp(1.08rem, 4.4vw, 1.34rem);
+    .app-body.books-page .page-header--bookshelf,
+    .page-header.page-header--planshelf,
+    .page-header.page-header--music-library,
+    .page-header.page-header--video-library {
+        padding: 10px;
+        gap: 7px;
     }
 
     .track-row__action {
@@ -638,33 +608,8 @@
         gap: 16px 12px;
     }
 
-    .page-header.page-header--video-library,
     .page-header.page-header--video-detail {
         padding: 14px 14px;
-    }
-
-    .page-header.page-header--video-library {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 13px 12px 11px;
-    }
-
-    .video-library-page__controls {
-        gap: 6px;
-    }
-
-    .video-library-page__hero {
-        gap: 4px;
-    }
-
-    .video-library-page__hero h1 {
-        font-size: clamp(1.22rem, 5.6vw, 1.52rem);
-    }
-
-    .video-library-page__meta {
-        font-size: 0.72rem;
     }
 
     .video-upload-status {
@@ -672,9 +617,9 @@
     }
 
     .video-library-page__control {
-        width: 32px;
-        height: 32px;
-        border-radius: 10px;
+        width: 38px;
+        height: 38px;
+        border-radius: 13px;
         font-size: 0.94rem;
     }
 
@@ -1701,32 +1646,13 @@
         border-radius: 22px;
     }
 
-    .page-header.page-header--music-library {
-        padding: 8px 10px;
+    .app-body.books-page .page-header--bookshelf,
+    .page-header.page-header--planshelf,
+    .page-header.page-header--music-library,
+    .page-header.page-header--video-library {
+        padding: 10px;
         gap: 6px;
-    }
-
-    .page-header.page-header--music-library .music-library-page__hero .eyebrow {
-        display: none;
-    }
-
-    .page-header.page-header--music-library .page-header__stats .stat-chip {
-        padding: 3px 6px;
-        font-size: 0.62rem;
-    }
-
-    .page-header.page-header--music-library .music-library-page__create-button {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-    }
-
-    .page-header.page-header--music-library .music-library-page__create-button span {
-        font-size: 0.92rem;
-    }
-
-    .page-header.page-header--music-library h1 {
-        font-size: clamp(0.98rem, 5vw, 1.16rem);
+        border-radius: 16px;
     }
 
     .track-row__primary {
@@ -1971,30 +1897,44 @@
 }
 
 @media (max-width: 480px) {
-    .app-body.books-page .page-header--bookshelf {
-        padding: 14px;
-        border-radius: 20px;
-    }
-
-    .app-body.books-page .bookshelf-header-bar {
+    .module-header-bar,
+    .app-body.books-page .bookshelf-header-bar,
+    .plans-header-bar,
+    .music-library-header-bar,
+    .video-library-header-bar {
         gap: 10px;
     }
 
-    .app-body.books-page .bookshelf-header-bar__title h1 {
+    .module-header-bar__title h1,
+    .app-body.books-page .bookshelf-header-bar__title h1,
+    .plans-header-bar__title h1,
+    .music-library-header-bar__title h1,
+    .video-library-header-bar__title h1 {
         font-size: 1.32rem;
     }
 
-    .app-body.books-page .bookshelf-header-bar__meta {
+    .module-header-bar__meta,
+    .app-body.books-page .bookshelf-header-bar__meta,
+    .plans-header-bar__meta,
+    .music-library-header-bar__meta,
+    .video-library-header-bar__meta {
         gap: 6px;
     }
 
-    .app-body.books-page .bookshelf-header-bar__meta .stat-chip {
+    .module-header-bar__meta .stat-chip,
+    .app-body.books-page .bookshelf-header-bar__meta .stat-chip,
+    .plans-header-bar__meta .stat-chip,
+    .music-library-header-bar__meta .stat-chip,
+    .video-library-header-bar__meta .stat-chip {
         min-height: 30px;
         padding-inline: 9px;
         font-size: 0.74rem;
     }
 
-    .app-body.books-page .bookshelf-header-bar__add {
+    .module-header-bar__add,
+    .module-header-bar__control,
+    .app-body.books-page .bookshelf-header-bar__add,
+    .plans-header-bar__add {
         width: 34px;
         min-height: 34px;
         border-radius: 12px;
@@ -2105,5 +2045,118 @@
         width: 56px;
         height: 78px;
         border-radius: 16px;
+    }
+}
+
+@media (max-width: 720px) {
+    .plans-layout,
+    .plan-detail-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .app-body.books-page .page-header--bookshelf,
+    .page-header.page-header--planshelf,
+    .page-header.page-header--music-library,
+    .page-header.page-header--video-library {
+        padding: 10px;
+        gap: 7px;
+    }
+
+    .module-header-bar,
+    .plans-header-bar {
+        align-items: center;
+        gap: 10px;
+    }
+
+    .module-header-bar__title h1,
+    .app-body.books-page .bookshelf-header-bar__title h1,
+    .plans-header-bar__title h1,
+    .music-library-header-bar__title h1,
+    .video-library-header-bar__title h1 {
+        font-size: 1.12rem;
+    }
+
+    .module-header-bar__meta,
+    .plans-header-bar__meta {
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .module-header-bar__meta .stat-chip,
+    .plans-header-bar__meta .stat-chip {
+        min-height: 26px;
+        padding-inline: 7px;
+        font-size: 0.66rem;
+    }
+
+    .module-header-bar__add,
+    .module-header-bar__control,
+    .plans-header-bar__add {
+        width: 28px;
+        min-height: 28px;
+        border-radius: 9px;
+        font-size: 0.96rem;
+    }
+
+    .plan-group-card,
+    .plan-side-card,
+    .plan-stream-card,
+    .plan-detail-hero {
+        padding: 12px 0;
+        border-radius: 0;
+    }
+
+    .plan-create-popover__panel {
+        right: 0;
+        left: auto;
+        width: min(100vw - 24px, 360px);
+        padding: 12px;
+        border-radius: 16px;
+    }
+
+    .plan-create-form {
+        margin-top: 0;
+        padding-top: 0;
+    }
+
+    .plan-create-form__split {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .plan-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .plan-card {
+        border-radius: 18px;
+    }
+
+    .plan-card__shell {
+        padding: 14px 14px 12px 16px;
+    }
+
+    .plan-detail-layout__main,
+    .plan-detail-layout__side {
+        gap: 14px;
+    }
+
+    .plan-detail-hero__actions,
+    .plan-status-button-row {
+        width: 100%;
+    }
+
+    .plan-status-button-row .button {
+        flex: 1 1 0;
+    }
+
+    .plan-task-row {
+        padding: 10px 11px;
+        border-radius: 14px;
+    }
+
+    .plan-note-card {
+        padding: 12px 13px;
+        border-radius: 14px;
     }
 }

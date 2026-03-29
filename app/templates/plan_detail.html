@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="plan-detail-page" data-plans-shell>
+    <section class="detail-card plan-detail-hero">
+        <div class="plan-detail-hero__header">
+            <div class="plan-detail-hero__copy">
+                <p class="eyebrow">{{ module_labels.plans }}</p>
+                <h1>{{ plan.title }}</h1>
+                {% if plan.description %}
+                    <p class="page-description">{{ plan.description }}</p>
+                {% endif %}
+            </div>
+            <div class="plan-detail-hero__stats">
+                <span class="stat-chip stat-chip--accent">{{ plan_status_label(plan.status) }}</span>
+                <span class="stat-chip">
+                    {{ (plan.completed_task_count ~ '/' ~ plan.task_count ~ ' 已完成') if current_lang == 'zh' else (plan.completed_task_count ~ '/' ~ plan.task_count ~ ' done') }}
+                </span>
+            </div>
+        </div>
+
+        <div class="plan-detail-hero__meta">
+            <span>{{ ('截止：' ~ (plan.due_date|dateformat if plan.due_date else '未设置')) if current_lang == 'zh' else ('Due: ' ~ (plan.due_date|dateformat if plan.due_date else 'Not set')) }}</span>
+            {% if plan.completed_at %}
+                <span>{{ ('完成于 ' ~ (plan.completed_at|datetimeformat)) if current_lang == 'zh' else ('Completed ' ~ (plan.completed_at|datetimeformat)) }}</span>
+            {% endif %}
+        </div>
+
+        <div class="plan-card__progress">
+            <span class="plan-card__progress-bar" style="width: {{ (plan.progress_ratio * 100)|round|int }}%"></span>
+        </div>
+
+        {% if can_manage %}
+            <div class="plan-detail-hero__actions">
+                <button
+                    type="button"
+                    class="button"
+                    data-open-composer
+                    data-plan-id="{{ plan.id }}"
+                    data-plan-title="{{ plan.title }}"
+                >
+                    {{ '记录进度动态' if current_lang == 'zh' else 'Record Progress Moment' }}
+                </button>
+                <div class="plan-status-button-row">
+                    <button
+                        type="button"
+                        class="button button--ghost plan-status-button{% if plan.status == 'active' %} is-active{% endif %}"
+                        data-plan-status-button
+                        data-plan-status="active"
+                        data-plan-status-url="{{ url_for('api.update_plan_status', plan_id=plan.id) }}"
+                    >
+                        {{ '进行中' if current_lang == 'zh' else 'Active' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="button button--ghost plan-status-button{% if plan.status == 'completed' %} is-active{% endif %}"
+                        data-plan-status-button
+                        data-plan-status="completed"
+                        data-plan-status-url="{{ url_for('api.update_plan_status', plan_id=plan.id) }}"
+                    >
+                        {{ '已完成' if current_lang == 'zh' else 'Completed' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="button button--ghost plan-status-button{% if plan.status == 'shelved' %} is-active{% endif %}"
+                        data-plan-status-button
+                        data-plan-status="shelved"
+                        data-plan-status-url="{{ url_for('api.update_plan_status', plan_id=plan.id) }}"
+                    >
+                        {{ '已搁置' if current_lang == 'zh' else 'Shelved' }}
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <div class="plan-detail-layout">
+        <div class="plan-detail-layout__main">
+            <section class="detail-card plan-stream-card">
+                <div class="section-title-row section-title-row--compact">
+                    <div>
+                        <p class="eyebrow">{{ module_labels.plans }}</p>
+                        <h2>{{ '过程流' if current_lang == 'zh' else 'Timeline' }}</h2>
+                    </div>
+                </div>
+
+                {% if can_manage %}
+                    <form action="{{ url_for('plans.create_plan_entry', plan_id=plan.id) }}" method="post" class="stack-form plan-inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="field">
+                            <span>{{ '新增计划记录' if current_lang == 'zh' else 'Add Plan Note' }}</span>
+                            <textarea
+                                name="content"
+                                class="input textarea textarea--compact"
+                                rows="3"
+                                placeholder="{{ '写下一条进度、感受或备注。' if current_lang == 'zh' else 'Write a progress note, thought, or remark.' }}"
+                                required
+                            ></textarea>
+                        </label>
+                        <button type="submit" class="button button--ghost">{{ '保存记录' if current_lang == 'zh' else 'Save Note' }}</button>
+                    </form>
+                {% endif %}
+
+                <div class="note-list plan-timeline">
+                    {% for item in timeline_items %}
+                        {% if item.kind == 'moment' %}
+                            {% set moment = item.moment %}
+                            {% set recycle_view = false %}
+                            {% include "includes/moment_card.html" %}
+                        {% else %}
+                            <article class="detail-card plan-note-card">
+                                <div class="plan-note-card__meta">
+                                    <span class="badge">{{ '计划记录' if current_lang == 'zh' else 'Plan Note' }}</span>
+                                    <span class="badge">{{ item.entry.created_at|datetimeformat }}</span>
+                                </div>
+                                <p>{{ item.entry.content }}</p>
+                            </article>
+                        {% endif %}
+                    {% else %}
+                        <div class="empty-state plan-empty-state">
+                            <h3>{{ '还没有过程记录' if current_lang == 'zh' else 'No timeline items yet' }}</h3>
+                            <p>{{ '你可以先写一条记录，或者直接关联一条新的朋友圈。' if current_lang == 'zh' else 'Write the first note or attach a new moment.' }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <aside class="plan-detail-layout__side">
+            <section class="detail-card plan-side-card">
+                <div class="section-title-row section-title-row--compact">
+                    <div>
+                        <p class="eyebrow">{{ module_labels.plans }}</p>
+                        <h2>{{ '子任务' if current_lang == 'zh' else 'Tasks' }}</h2>
+                    </div>
+                    <span class="stat-chip">{{ plan.completed_task_count }}/{{ plan.task_count }}</span>
+                </div>
+
+                <div class="plan-task-list">
+                    {% for task in plan.tasks %}
+                        <article
+                            class="plan-task-row{% if task.is_done %} is-done{% endif %}"
+                            data-plan-task-row
+                            data-plan-task-toggle-url="{{ url_for('api.toggle_plan_task', task_id=task.id) }}"
+                        >
+                            {% if can_manage %}
+                                <button
+                                    type="button"
+                                    class="plan-task-row__toggle"
+                                    data-plan-task-toggle
+                                    data-plan-task-toggle-url="{{ url_for('api.toggle_plan_task', task_id=task.id) }}"
+                                    aria-pressed="{{ 'true' if task.is_done else 'false' }}"
+                                >
+                                    {{ '✓' if task.is_done else '' }}
+                                </button>
+                            {% else %}
+                                <span class="plan-task-row__toggle" aria-hidden="true">{{ '✓' if task.is_done else '' }}</span>
+                            {% endif %}
+                            <div class="plan-task-row__copy">
+                                <strong>{{ task.content }}</strong>
+                                {% if task.done_at %}
+                                    <small class="helper-text">{{ ('完成于 ' ~ (task.done_at|datetimeformat)) if current_lang == 'zh' else ('Done ' ~ (task.done_at|datetimeformat)) }}</small>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% else %}
+                        <div class="empty-state empty-state--compact">
+                            <p>{{ '还没有子任务。' if current_lang == 'zh' else 'No tasks yet.' }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                {% if can_manage %}
+                    <form action="{{ url_for('plans.create_plan_task', plan_id=plan.id) }}" method="post" class="stack-form plan-inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="field">
+                            <span>{{ '新增子任务' if current_lang == 'zh' else 'Add Task' }}</span>
+                            <input type="text" name="content" class="input" required>
+                        </label>
+                        <button type="submit" class="button button--ghost">{{ '添加任务' if current_lang == 'zh' else 'Add Task' }}</button>
+                    </form>
+                {% endif %}
+            </section>
+
+            {% if can_manage %}
+                <section class="detail-card plan-side-card">
+                    <div class="section-title-row section-title-row--compact">
+                        <div>
+                            <p class="eyebrow">{{ module_labels.plans }}</p>
+                            <h2>{{ '编辑计划' if current_lang == 'zh' else 'Edit Plan' }}</h2>
+                        </div>
+                    </div>
+                    <form action="{{ url_for('plans.update_plan', plan_id=plan.id) }}" method="post" class="stack-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="field">
+                            <span>{{ '标题' if current_lang == 'zh' else 'Title' }}</span>
+                            <input type="text" name="title" class="input" value="{{ plan.title }}" required>
+                        </label>
+                        <label class="field">
+                            <span>{{ '简介' if current_lang == 'zh' else 'Description' }}</span>
+                            <textarea name="description" class="input textarea textarea--compact" rows="3">{{ plan.description or '' }}</textarea>
+                        </label>
+                        <label class="field">
+                            <span>{{ '截止时间' if current_lang == 'zh' else 'Due date' }}</span>
+                            <input type="date" name="due_date" class="input" value="{{ plan.due_date|dateformat if plan.due_date else '' }}">
+                        </label>
+                        <label class="field">
+                            <span>{{ '状态' if current_lang == 'zh' else 'Status' }}</span>
+                            <select name="status" class="input">
+                                <option value="active" {% if plan.status == 'active' %}selected{% endif %}>{{ '进行中' if current_lang == 'zh' else 'Active' }}</option>
+                                <option value="completed" {% if plan.status == 'completed' %}selected{% endif %}>{{ '已完成' if current_lang == 'zh' else 'Completed' }}</option>
+                                <option value="shelved" {% if plan.status == 'shelved' %}selected{% endif %}>{{ '已搁置' if current_lang == 'zh' else 'Shelved' }}</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="button">{{ '保存计划' if current_lang == 'zh' else 'Save Plan' }}</button>
+                    </form>
+                </section>
+            {% endif %}
+        </aside>
+    </div>
+</section>
+{% endblock %}

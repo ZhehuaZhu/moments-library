@@ -110,6 +110,67 @@
     box-shadow: none;
 }
 
+.background-publish-shell {
+    position: fixed;
+    right: 18px;
+    bottom: max(18px, calc(18px + env(safe-area-inset-bottom)));
+    z-index: 1700;
+    display: grid;
+    gap: 10px;
+    min-width: min(320px, calc(100vw - 32px));
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 14px 14px 12px;
+    border: 1px solid rgba(34, 48, 60, 0.08);
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 18px 36px rgba(21, 33, 42, 0.14);
+    backdrop-filter: blur(14px);
+}
+
+.background-publish-shell__copy {
+    display: grid;
+    gap: 4px;
+}
+
+.background-publish-shell__title {
+    color: var(--accent-strong);
+    font-size: 0.95rem;
+}
+
+.background-publish-shell__detail {
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.background-publish-shell__progress {
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(63, 111, 100, 0.12);
+}
+
+.background-publish-shell__progress-bar {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, rgba(63, 111, 100, 0.72), rgba(63, 111, 100, 1));
+    transition: width 180ms ease;
+}
+
+.background-publish-shell__action {
+    justify-self: start;
+}
+
+.background-publish-shell[data-state="error"] {
+    border-color: rgba(176, 87, 87, 0.18);
+}
+
+.background-publish-shell[data-state="error"] .background-publish-shell__title {
+    color: var(--danger);
+}
+
 .sidebar-section,
 .page-header,
 .composer-card,
@@ -1152,6 +1213,22 @@ body.has-folder-panel-open {
     align-items: center;
 }
 
+.composer-stage__status .composer-citation-card--selected {
+    gap: 8px;
+    padding: 9px 10px;
+    border-color: rgba(34, 48, 60, 0.06);
+    border-radius: 18px;
+    background: rgba(247, 249, 248, 0.92);
+    box-shadow: none;
+}
+
+.composer-stage__status .composer-citation-card--selected:hover {
+    transform: none;
+    border-color: rgba(34, 48, 60, 0.06);
+    background: rgba(247, 249, 248, 0.96);
+    box-shadow: none;
+}
+
 .composer-citation-card__body {
     min-width: 0;
     display: grid;
@@ -1182,6 +1259,13 @@ body.has-folder-panel-open {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.composer-stage__status .composer-citation-card__cover {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    box-shadow: none;
 }
 
 .composer-citation-card__copy {
@@ -1230,6 +1314,14 @@ body.has-folder-panel-open {
     font-size: 0.84rem;
 }
 
+.composer-stage__status .composer-citation-card__title {
+    font-size: 0.96rem;
+}
+
+.composer-stage__status .composer-citation-card__detail {
+    font-size: 0.8rem;
+}
+
 .composer-citation-card__remove {
     width: 34px;
     height: 34px;
@@ -1243,6 +1335,13 @@ body.has-folder-panel-open {
     line-height: 1;
     cursor: pointer;
     transition: transform var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.composer-stage__status .composer-citation-card__remove {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    font-size: 1rem;
 }
 
 .composer-citation-card__remove:hover {

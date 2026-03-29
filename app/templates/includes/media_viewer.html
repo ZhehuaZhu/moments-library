@@ -18,7 +18,19 @@
             data-media-viewer-next
             aria-label="Next attachment"
         ></button>
-        <span class="media-viewer__counter" data-media-viewer-counter hidden>1 / 1</span>
+        <div class="media-viewer__toolbar">
+            <span class="media-viewer__counter" data-media-viewer-counter hidden>1 / 1</span>
+            <a
+                class="button button--ghost button--compact media-viewer__original-link"
+                data-media-viewer-original-link
+                href="#"
+                target="_blank"
+                rel="noopener"
+                hidden
+            >
+                {{ '查看原图' if current_lang == 'zh' else 'View Original' }}
+            </a>
+        </div>
         <div class="media-viewer__body" data-media-viewer-body></div>
     </section>
 </div>

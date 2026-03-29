@@ -59,6 +59,12 @@
                     {{ t('nav.footprints') }}
                 </a>
                 <a
+                    class="app-header__quicklink {% if active_nav == 'plans' %}is-active{% endif %}"
+                    href="{{ url_for('plans.index') }}"
+                >
+                    {{ module_labels.plans }}
+                </a>
+                <a
                     class="app-header__quicklink {% if active_nav == 'books' %}is-active{% endif %}"
                     href="{{ url_for('library.books') }}"
                 >

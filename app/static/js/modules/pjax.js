@@ -269,4 +269,16 @@ export function initPjax({ bootstrapPage }) {
         }
         void navigate(window.location.href, { replace: true, preserveScroll: true });
     });
+
+    document.addEventListener("app:navigate", (event) => {
+        const detail = event instanceof CustomEvent ? event.detail || {} : {};
+        if (!detail?.href || !document.querySelector("[data-audio-player]")) {
+            return;
+        }
+
+        void navigate(detail.href, {
+            replace: Boolean(detail.replace),
+            preserveScroll: Boolean(detail.preserveScroll),
+        });
+    });
 }

@@ -5,7 +5,7 @@ from datetime import datetime
 from flask import Blueprint, current_app, jsonify, request
 
 from ..extensions import db
-from ..models import Category, Moment
+from ..models import Attachment, Category, Moment, Plan, PlanTask
 from ..permissions import admin_required
 from ..services.citations import normalize_citation_scope, search_citation_payloads
 from ..services.cross_post import (
@@ -16,6 +16,7 @@ from ..services.cross_post import (
 from ..services.folders import resolve_folders
 from ..services.footprints import normalize_reverse_geocode_result
 from ..services.geocoding import GeocodingError, reverse_geocode
+from ..services.storage import IMAGE_EXTENSIONS, UploadValidationError, delete_attachment_file, save_upload
 
 api_bp = Blueprint("api", __name__)
 
@@ -187,5 +188,117 @@ def update_cross_post_status(moment_id: int, platform: str):
             "moment_id": moment.id,
             "platform": platform,
             "published": action == "publish",
+        }
+    )
+
+
+@api_bp.route("/api/attachments/<int:attachment_id>/original", methods=["POST"])
+@admin_required
+def upload_attachment_original(attachment_id: int):
+    attachment = db.session.get(Attachment, attachment_id)
+    if attachment is None:
+        return jsonify({"error": "Attachment not found."}), 404
+    if attachment.media_kind != "image":
+        return jsonify({"error": "Only image attachments support original uploads."}), 400
+
+    file_storage = request.files.get("file")
+    if file_storage is None or not file_storage.filename:
+        return jsonify({"error": "Upload an original image file."}), 400
+
+    previous_original_path = (
+        attachment.original_relative_path
+        if attachment.original_relative_path and attachment.original_relative_path != attachment.relative_path
+        else None
+    )
+    try:
+        attachment.original_sync_status = "uploading"
+        db.session.commit()
+
+        metadata = save_upload(
+            file_storage,
+            current_app.config["UPLOAD_FOLDER"],
+            allowed_extensions=IMAGE_EXTENSIONS,
+        )
+        attachment.original_relative_path = str(metadata["relative_path"])
+        attachment.original_mime_type = str(metadata["mime_type"])
+        attachment.original_size_bytes = int(metadata["size_bytes"])
+        attachment.original_uploaded_at = datetime.utcnow()
+        attachment.original_sync_status = "ready"
+        db.session.commit()
+    except UploadValidationError as error:
+        db.session.rollback()
+        attachment = db.session.get(Attachment, attachment_id)
+        if attachment is not None:
+            attachment.original_sync_status = "failed"
+            db.session.commit()
+        return jsonify({"error": str(error)}), 400
+    except Exception:
+        db.session.rollback()
+        attachment = db.session.get(Attachment, attachment_id)
+        if attachment is not None:
+            attachment.original_sync_status = "failed"
+            db.session.commit()
+        return jsonify({"error": "Original upload failed. Please try again."}), 500
+
+    if previous_original_path:
+        delete_attachment_file(current_app.config["UPLOAD_FOLDER"], previous_original_path)
+
+    return jsonify(
+        {
+            "ok": True,
+            "attachment_id": attachment.id,
+            "original_relative_path": attachment.original_relative_path,
+            "original_sync_status": attachment.original_sync_status,
+        }
+    )
+
+
+@api_bp.route("/api/plans/<int:plan_id>/status", methods=["PATCH"])
+@admin_required
+def update_plan_status(plan_id: int):
+    plan = db.session.get(Plan, plan_id)
+    if plan is None:
+        return jsonify({"error": "Plan not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    status = (payload.get("status") or "").strip().lower()
+    if status not in {"active", "completed", "shelved"}:
+        return jsonify({"error": "Unsupported plan status."}), 400
+
+    plan.status = status
+    plan.completed_at = datetime.utcnow() if status == "completed" else None
+    db.session.commit()
+    return jsonify(
+        {
+            "ok": True,
+            "plan_id": plan.id,
+            "status": plan.status,
+            "completed_at": plan.completed_at.isoformat(timespec="seconds") if plan.completed_at else None,
+        }
+    )
+
+
+@api_bp.route("/api/plan-tasks/<int:task_id>/toggle", methods=["PATCH"])
+@admin_required
+def toggle_plan_task(task_id: int):
+    task = db.session.get(PlanTask, task_id)
+    if task is None:
+        return jsonify({"error": "Task not found."}), 404
+
+    task.is_done = not task.is_done
+    task.done_at = datetime.utcnow() if task.is_done else None
+    db.session.commit()
+
+    plan = task.plan
+    total_count = len(plan.tasks)
+    completed_count = sum(1 for item in plan.tasks if item.is_done)
+    return jsonify(
+        {
+            "ok": True,
+            "task_id": task.id,
+            "is_done": task.is_done,
+            "done_at": task.done_at.isoformat(timespec="seconds") if task.done_at else None,
+            "completed_count": completed_count,
+            "total_count": total_count,
         }
     )

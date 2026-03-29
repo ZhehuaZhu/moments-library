@@ -1,0 +1,118 @@
+{% set header_title = module_labels.plans %}
+{% extends "base.html" %}
+
+{% block content %}
+<section class="plans-page" data-plans-shell>
+    <section class="page-header page-header--shelf page-header--planshelf">
+        <div class="plans-header-bar module-header-bar">
+            <div class="plans-header-bar__title module-header-bar__title">
+                <h1>{{ module_labels.plans }}</h1>
+            </div>
+            <div class="plans-header-bar__meta module-header-bar__meta">
+                <span class="stat-chip">{{ plan_status_label('active') }} {{ plan_counts.active }}</span>
+                <span class="stat-chip stat-chip--accent">{{ plan_status_label('completed') }} {{ plan_counts.completed }}</span>
+                <span class="stat-chip stat-chip--warn">{{ plan_status_label('shelved') }} {{ plan_counts.shelved }}</span>
+                {% if can_manage %}
+                    <details class="plan-create-popover">
+                        <summary
+                            class="icon-button icon-button--ghost plans-header-bar__add module-header-bar__add"
+                            aria-label="{{ '新增计划' if current_lang == 'zh' else 'Create Plan' }}"
+                        >
+                            +
+                        </summary>
+                        <div class="plan-create-popover__panel">
+                            <form action="{{ url_for('plans.create_plan') }}" method="post" class="stack-form plan-create-form plan-create-form--popover">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <input
+                                    type="text"
+                                    name="title"
+                                    class="input plan-create-form__title-input"
+                                    placeholder="{{ '新增计划标题' if current_lang == 'zh' else 'New plan title' }}"
+                                    required
+                                >
+
+                                <div class="plan-create-form__split">
+                                    <input
+                                        type="date"
+                                        name="due_date"
+                                        class="input plan-create-form__date-input"
+                                        aria-label="{{ '截止时间' if current_lang == 'zh' else 'Due date' }}"
+                                    >
+                                    <input
+                                        type="text"
+                                        name="description"
+                                        class="input plan-create-form__description-input"
+                                        placeholder="{{ '可选简介' if current_lang == 'zh' else 'Optional note' }}"
+                                    >
+                                </div>
+
+                                <div class="plan-create-form__actions">
+                                    <button type="submit" class="button plan-create-form__submit">
+                                        {{ '创建计划' if current_lang == 'zh' else 'Create Plan' }}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </details>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    {% if plans %}
+        <div class="plan-group-stack">
+            {% for group in plan_groups %}
+                {% if group.plans %}
+                    <section class="detail-card plan-group-card">
+                        <div class="section-title-row section-title-row--compact plan-group-card__header">
+                            <div class="plan-group-card__title">
+                                <h2>{{ group.label }}</h2>
+                            </div>
+                        </div>
+
+                        <div class="plan-grid">
+                            {% for plan in group.plans %}
+                                <a class="plan-card" href="{{ url_for('plans.detail', plan_id=plan.id) }}">
+                                    <div class="plan-card__shell">
+                                        <div class="plan-card__header">
+                                            <span class="plan-card__badge">{{ plan_status_label(plan.status) }}</span>
+                                        </div>
+
+                                        <div class="plan-card__body">
+                                            <h3 class="plan-card__title">{{ plan.title }}</h3>
+                                            {% if plan.description %}
+                                                <p class="plan-card__description">{{ plan.description }}</p>
+                                            {% endif %}
+                                        </div>
+
+                                        <div class="plan-card__footer">
+                                            <p class="plan-card__due">
+                                                {{ ('截止：' ~ (plan.due_date|dateformat if plan.due_date else '未设置')) if current_lang == 'zh' else ('Due: ' ~ (plan.due_date|dateformat if plan.due_date else 'Not set')) }}
+                                            </p>
+                                            <p class="plan-card__progress-copy">
+                                                {{ (plan.completed_task_count ~ '/' ~ plan.task_count ~ ' 已完成') if current_lang == 'zh' else (plan.completed_task_count ~ '/' ~ plan.task_count ~ ' done') }}
+                                            </p>
+                                            <div class="plan-card__progress">
+                                                <span class="plan-card__progress-bar" style="width: {{ (plan.progress_ratio * 100)|round|int }}%"></span>
+                                            </div>
+                                            <small class="helper-text plan-card__updated">
+                                                {{ ('最近更新 ' ~ (plan.updated_at|datetimeformat)) if current_lang == 'zh' else ('Updated ' ~ (plan.updated_at|datetimeformat)) }}
+                                            </small>
+                                        </div>
+                                    </div>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state plan-empty-state">
+            <h3>{{ '还没有计划' if current_lang == 'zh' else 'No plans yet' }}</h3>
+            <p>{{ '点右上角加号开始。' if current_lang == 'zh' else 'Use the plus button to create your first plan.' }}</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
