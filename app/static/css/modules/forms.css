@@ -850,6 +850,178 @@
     font-weight: 600;
 }
 
+.modal-shell[data-modal="composer"] .modal-card--composer {
+    width: min(760px, calc(100vw - 40px));
+    max-height: min(calc(100vh - 32px), 900px);
+    padding: 20px 20px 16px;
+    border-radius: 28px;
+    background: rgba(249, 250, 250, 0.98);
+}
+
+.composer-header {
+    align-items: flex-start;
+    margin-bottom: 16px;
+}
+
+.composer-header__copy {
+    display: grid;
+    gap: 6px;
+}
+
+.composer-header__hint {
+    max-width: 42ch;
+    margin: 0;
+}
+
+.composer-form--streamlined {
+    gap: 14px;
+}
+
+.composer-stage {
+    gap: 12px;
+    padding: 16px 18px;
+    border-color: rgba(34, 48, 60, 0.06);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.96);
+}
+
+.composer-stage:focus-within {
+    box-shadow: 0 0 0 3px rgba(63, 111, 100, 0.08);
+}
+
+.composer-stage__status {
+    display: grid;
+    gap: 10px;
+}
+
+.composer-citation__selected--inline {
+    display: grid;
+    gap: 8px;
+}
+
+.composer-stage__location {
+    display: inline-flex;
+    width: fit-content;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(63, 111, 100, 0.08);
+    color: var(--accent-strong);
+    font-weight: 600;
+}
+
+.textarea--composer {
+    min-height: 180px;
+    font-size: 1.02rem;
+    line-height: 1.72;
+}
+
+.composer-preview {
+    gap: 10px;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(34, 48, 60, 0.08);
+    border-radius: 0;
+    background: transparent;
+}
+
+.composer-stage__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+}
+
+.composer-quick-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.composer-quick-action {
+    min-height: 42px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-radius: 999px;
+    box-shadow: none;
+}
+
+.composer-quick-action:hover,
+.composer-quick-action.is-active {
+    box-shadow: 0 8px 18px rgba(21, 33, 42, 0.08);
+}
+
+.composer-quick-action__icon {
+    width: 20px;
+    height: 20px;
+}
+
+.composer-quick-action__label {
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.composer-secondary-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.composer-inline-panel {
+    border-color: rgba(34, 48, 60, 0.06);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.82);
+}
+
+.composer-inline-panel__header {
+    padding: 12px 14px 0;
+}
+
+.composer-inline-panel__body {
+    padding: 0 14px 14px;
+}
+
+.composer-disclosure {
+    border-color: rgba(34, 48, 60, 0.06);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.78);
+}
+
+.composer-disclosure__summary {
+    padding: 12px 14px;
+}
+
+.composer-disclosure__body {
+    padding: 0 14px 14px;
+}
+
+.composer-actions--sticky {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(34, 48, 60, 0.08);
+    background: linear-gradient(180deg, rgba(248, 250, 251, 0), rgba(248, 250, 251, 0.98) 36%);
+}
+
+.composer-submit-state {
+    margin: -2px 0 0;
+    color: var(--accent-strong);
+    font-weight: 600;
+}
+
+.modal-shell[data-modal="composer"].is-submitting [data-close-composer] {
+    opacity: 0.55;
+    cursor: progress;
+}
+
 @media (max-width: 720px) {
     .modal-shell[data-modal="composer"] {
         place-items: end stretch;
@@ -860,23 +1032,23 @@
         width: 100%;
         max-height: 100vh;
         padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
-        border-radius: 28px 28px 0 0;
+        border-radius: 24px 24px 0 0;
     }
 
     .modal-shell[data-modal="composer"] .modal-card__header {
-        margin-bottom: 18px;
+        margin-bottom: 14px;
     }
 
     .composer-stage {
-        gap: 16px;
-        padding: 16px;
-        border-radius: 24px;
+        gap: 12px;
+        padding: 14px;
+        border-radius: 20px;
     }
 
     .textarea--composer {
-        min-height: 180px;
+        min-height: 152px;
         font-size: 1rem;
-        line-height: 1.72;
+        line-height: 1.64;
     }
 
     .composer-secondary-grid {
@@ -884,6 +1056,8 @@
     }
 
     .composer-stage__footer {
+        align-items: stretch;
+        justify-content: flex-start;
         gap: 10px;
     }
 
@@ -892,16 +1066,17 @@
     }
 
     .composer-quick-action {
-        width: 48px;
-        min-width: 48px;
-        min-height: 48px;
-        flex-basis: 48px;
-        border-radius: 15px;
+        min-height: 40px;
+        padding: 0 11px;
     }
 
     .composer-quick-action__icon {
-        width: 22px;
-        height: 22px;
+        width: 18px;
+        height: 18px;
+    }
+
+    .composer-quick-action__label {
+        font-size: 0.8rem;
     }
 
     .composer-inline-panel {

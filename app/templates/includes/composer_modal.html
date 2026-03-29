@@ -1,24 +1,34 @@
 <div class="modal-shell" data-modal="composer" hidden>
     <div class="modal-backdrop" data-close-composer></div>
     <section class="modal-card modal-card--composer" role="dialog" aria-modal="true" aria-labelledby="composer-modal-title">
-        <div class="modal-card__header">
-            <div>
+        <div class="modal-card__header composer-header">
+            <div class="composer-header__copy">
                 <p class="eyebrow">{{ t('composer.new_moment') }}</p>
                 <h2 id="composer-modal-title">{{ t('composer.publish_new_moment') }}</h2>
+                <p class="helper-text composer-header__hint">{{ t('composer.write_placeholder') }}</p>
             </div>
             <button type="button" class="icon-button icon-button--ghost" data-close-composer aria-label="{{ t('composer.close_composer') }}">
                 &#10005;
             </button>
         </div>
 
-        <form action="{{ url_for('main.create_moment') }}" method="post" enctype="multipart/form-data" class="composer-form composer-form--streamlined" data-composer-form>
+        <form
+            action="{{ url_for('main.create_moment') }}"
+            method="post"
+            enctype="multipart/form-data"
+            class="composer-form composer-form--streamlined"
+            data-composer-form
+            data-submit-label="{{ t('common.publish') }}"
+            data-submit-pending-label="{{ '发布中…' if current_lang == 'zh' else 'Publishing...' }}"
+            data-submit-pending-hint="{{ '正在上传内容，媒体预览会在后台继续处理。' if current_lang == 'zh' else 'Uploading now. Media previews will keep processing in the background.' }}"
+        >
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <section class="composer-stage">
                 <label class="field composer-field composer-field--content">
                     <textarea
                         name="content"
-                        rows="6"
+                        rows="5"
                         class="input textarea textarea--composer"
                         placeholder="{{ t('composer.write_placeholder') }}"
                     ></textarea>
@@ -54,6 +64,11 @@
                     capture="environment"
                 >
 
+                <div class="composer-stage__status">
+                    <div class="composer-citation__selected composer-citation__selected--inline" data-selected-citation hidden></div>
+                    <p class="helper-text composer-stage__location" data-location-status hidden></p>
+                </div>
+
                 <section class="composer-preview" data-composer-preview hidden>
                     <div class="composer-preview__header">
                         <strong>{{ t('composer.attachment_order') }}</strong>
@@ -73,6 +88,7 @@
                             title="{{ t('composer.choose_media') }}"
                         >
                             <span class="composer-quick-action__icon composer-quick-action__icon--library" aria-hidden="true"></span>
+                            <span class="composer-quick-action__label">{{ '媒体' if current_lang == 'zh' else 'Media' }}</span>
                         </button>
                         <button
                             type="button"
@@ -82,6 +98,7 @@
                             title="{{ t('composer.cite') }}"
                         >
                             <span class="composer-quick-action__icon composer-quick-action__icon--citation" aria-hidden="true"></span>
+                            <span class="composer-quick-action__label">{{ t('composer.cite') }}</span>
                         </button>
                         <button
                             type="button"
@@ -91,6 +108,7 @@
                             title="{{ t('composer.open_camera') }}"
                         >
                             <span class="composer-quick-action__icon composer-quick-action__icon--camera" aria-hidden="true"></span>
+                            <span class="composer-quick-action__label">{{ '相机' if current_lang == 'zh' else 'Camera' }}</span>
                         </button>
                         <button
                             type="button"
@@ -100,6 +118,7 @@
                             title="{{ t('common.attachments') }}"
                         >
                             <span class="composer-quick-action__icon composer-quick-action__icon--document" aria-hidden="true"></span>
+                            <span class="composer-quick-action__label">{{ '文件' if current_lang == 'zh' else 'Files' }}</span>
                         </button>
                         <button
                             type="button"
@@ -109,6 +128,7 @@
                             title="{{ t('common.current_location') }}"
                         >
                             <span class="composer-quick-action__icon composer-quick-action__icon--location" aria-hidden="true"></span>
+                            <span class="composer-quick-action__label">{{ '定位' if current_lang == 'zh' else 'Location' }}</span>
                         </button>
                     </div>
                 </div>
@@ -130,8 +150,6 @@
                     <section class="composer-citation" data-citation-shell>
                         <input type="hidden" name="citation_kind" data-citation-kind>
                         <input type="hidden" name="citation_target_id" data-citation-target-id>
-
-                        <div class="composer-citation__selected" data-selected-citation hidden></div>
 
                         <div class="composer-citation__panel" data-citation-panel>
                             <div class="composer-citation__toolbar">
@@ -183,7 +201,6 @@
                     <div class="composer-inline-panel__body">
                         <div class="location-card composer-location-card">
                             <button type="button" class="button button--ghost button--full" data-action="resolve-location">{{ t('common.use_current_location') }}</button>
-                            <p class="helper-text" data-location-status hidden></p>
                         </div>
                     </div>
                 </section>
@@ -253,6 +270,7 @@
             <input type="hidden" name="location_place_key" data-location-place-key>
             <input type="hidden" name="location_source" data-location-source>
 
+            <p class="helper-text composer-submit-state" data-composer-submit-state hidden></p>
             <div class="composer-actions composer-actions--sticky">
                 <button type="submit" class="button">{{ t('common.publish') }}</button>
                 <button type="button" class="button button--subtle" data-close-composer>{{ t('common.cancel') }}</button>

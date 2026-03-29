@@ -52,6 +52,7 @@ export function initComposerModal() {
     const quickActionButtons = modal.querySelectorAll("[data-composer-quick-action]");
     const panelCloseButtons = modal.querySelectorAll("[data-close-composer-panel]");
     const locationActionButton = modal.querySelector('[data-action="resolve-location"]');
+    const submitState = modal.querySelector("[data-composer-submit-state]");
     const composerPanels = new Map(
         Array.from(modal.querySelectorAll("[data-composer-panel]"))
             .filter((panel) => panel instanceof HTMLElement)
@@ -62,6 +63,37 @@ export function initComposerModal() {
     let citationController;
 
     const mobileComposeQuery = window.matchMedia("(max-width: 720px)");
+    const submitLabel = form?.dataset.submitLabel || "Publish";
+    const submitPendingLabel = form?.dataset.submitPendingLabel || "Publishing...";
+    const submitPendingHint =
+        form?.dataset.submitPendingHint ||
+        "Uploading now. Media previews will keep processing in the background.";
+
+    function setSubmittingState(isSubmitting) {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        form.dataset.submitting = isSubmitting ? "true" : "false";
+        modal.classList.toggle("is-submitting", isSubmitting);
+
+        const submitButton = form.querySelector('.composer-actions [type="submit"]');
+        if (submitButton instanceof HTMLButtonElement) {
+            submitButton.disabled = isSubmitting;
+            submitButton.textContent = isSubmitting ? submitPendingLabel : submitLabel;
+        }
+
+        if (submitState instanceof HTMLElement) {
+            submitState.hidden = !isSubmitting;
+            submitState.textContent = isSubmitting ? submitPendingHint : "";
+        }
+
+        closeButtons.forEach((button) => {
+            if (button instanceof HTMLButtonElement) {
+                button.disabled = isSubmitting;
+            }
+        });
+    }
 
     function syncHeaderComposeVisibility() {
         headerComposeButtons.forEach((button) => {
@@ -150,12 +182,16 @@ export function initComposerModal() {
             section.removeAttribute("open");
         });
         closeComposerPanels();
+        setSubmittingState(false);
         modal.hidden = false;
         document.body.classList.add("is-modal-open");
         modal.querySelector("textarea")?.focus();
     };
 
     const closeModal = () => {
+        if (form?.dataset.submitting === "true") {
+            return;
+        }
         closeComposerPanels();
         modal.hidden = true;
         document.body.classList.remove("is-modal-open");
@@ -169,12 +205,7 @@ export function initComposerModal() {
         event.preventDefault();
         fileController?.syncInputFiles();
         citationController?.syncCitationFields();
-
-        const submitButton =
-            form.querySelector('.composer-actions [type="submit"]');
-        if (submitButton instanceof HTMLButtonElement) {
-            submitButton.disabled = true;
-        }
+        setSubmittingState(true);
 
         try {
             const formData = new FormData(form);
@@ -190,11 +221,13 @@ export function initComposerModal() {
                 redirect: "follow",
             });
 
+            if (!response.ok) {
+                throw new Error("Publishing failed.");
+            }
+
             window.location.href = response.url || window.location.href;
         } catch (_error) {
-            if (submitButton instanceof HTMLButtonElement) {
-                submitButton.disabled = false;
-            }
+            setSubmittingState(false);
             window.alert("Publishing failed. Please try again.");
         }
     }
@@ -240,6 +273,7 @@ export function initComposerModal() {
     citationController.renderSelectedCitation();
     crossPostController.render();
     closeComposerPanels();
+    setSubmittingState(false);
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !modal.hidden) {

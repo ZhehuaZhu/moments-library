@@ -54,10 +54,9 @@ from ..services.footprints import (
     ensure_moment_place_metadata,
     parse_place_form_data,
 )
-from ..services.image_previews import ensure_attachment_image_preview
 from ..services.i18n import LANGUAGE_COOKIE_NAME, normalize_language, translate
+from ..services.media_jobs import queue_attachment_preview_generation
 from ..services.storage import UploadValidationError, cleanup_files, save_upload
-from ..services.video_previews import ensure_attachment_video_preview
 
 main_bp = Blueprint("main", __name__)
 
@@ -224,21 +223,16 @@ def redirect_back(default_endpoint: str = "main.index"):
     return redirect(target or url_for(default_endpoint))
 
 
-def ensure_feed_media_previews(moments: list[Moment]) -> None:
-    changed = False
-    upload_root = current_app.config["UPLOAD_FOLDER"]
-
+def queue_feed_media_previews(moments: list[Moment]) -> None:
+    missing_attachment_ids: list[int] = []
     for moment in moments:
         for attachment in moment.attachments:
-            image_paths = ensure_attachment_image_preview(attachment, upload_root)
-            if image_paths:
-                changed = True
-            created_paths = ensure_attachment_video_preview(attachment, upload_root)
-            if created_paths:
-                changed = True
+            if attachment.media_kind == "image" and not attachment.preview_relative_path:
+                missing_attachment_ids.append(attachment.id)
+            elif attachment.media_kind == "video" and not attachment.poster_relative_path:
+                missing_attachment_ids.append(attachment.id)
 
-    if changed:
-        db.session.commit()
+    queue_attachment_preview_generation(missing_attachment_ids)
 
 
 def attach_cross_post_plans(moments: list[Moment]) -> None:
@@ -395,7 +389,7 @@ def index():
                 filter_key = str(selected_folder.id)
 
     moments = moments_query.all()
-    ensure_feed_media_previews(moments)
+    queue_feed_media_previews(moments)
     if current_user.is_authenticated and current_user.is_admin:
         attach_cross_post_plans(moments)
     context = build_sidebar_context(
@@ -590,6 +584,7 @@ def create_moment():
     set_cross_post_targets(moment, requested_cross_posts)
 
     saved_paths: list[str] = []
+    queued_attachment_ids: list[int] = []
 
     try:
         db.session.add(moment)
@@ -607,15 +602,15 @@ def create_moment():
                 media_kind=metadata["media_kind"],
                 size_bytes=metadata["size_bytes"],
             )
-            saved_paths.extend(
-                ensure_attachment_image_preview(attachment, current_app.config["UPLOAD_FOLDER"])
-            )
-            saved_paths.extend(
-                ensure_attachment_video_preview(attachment, current_app.config["UPLOAD_FOLDER"])
-            )
             db.session.add(attachment)
 
         db.session.commit()
+        queued_attachment_ids = [
+            attachment.id
+            for attachment in moment.attachments
+            if attachment.media_kind in {"image", "video"}
+        ]
+        queue_attachment_preview_generation(queued_attachment_ids)
         flash("Moment published.", "success")
     except UploadValidationError as error:
         db.session.rollback()
@@ -740,7 +735,7 @@ def moment_history(moment_id: int):
 def recycle_bin():
     search_query = (request.args.get("q") or "").strip()
     moments = apply_search_filter(load_feed_query(include_deleted=True), search_query).all()
-    ensure_feed_media_previews(moments)
+    queue_feed_media_previews(moments)
     context = build_sidebar_context(
         active_nav="recycle",
         selected_folder_key="all",
@@ -768,7 +763,7 @@ def footprints():
         )
         .all()
     )
-    ensure_feed_media_previews(moments)
+    queue_feed_media_previews(moments)
     if not current_app.config.get("TESTING"):
         metadata_changed = ensure_moment_place_metadata(
             moments,
