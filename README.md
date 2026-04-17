@@ -74,10 +74,32 @@ What it does:
 
 The left sidebar contains:
 
-- top-level app modules: Feed, Footprints, Books, Music, Videos
+- top-level app modules: Feed, Footprints, Plans, Books, Music, Videos
 - filter shortcuts: uncategorized, recycle bin
 - search
 - folder management and structure view
+
+### Plans (`/plans`)
+
+Plans are goal-oriented records that combine:
+
+- a plan title, optional description, optional due date, and status
+- a checklist of subtasks
+- a unified timeline that mixes plain-text plan notes and linked moments
+
+What it does:
+
+- create active/completed/shelved plans
+- add and toggle subtasks
+- add lightweight plan notes
+- link new feed moments into a plan
+- render a timeline view that combines notes and linked moments
+
+Conceptually:
+
+- Plans are not a separate todo app
+- They are a process-tracking layer that sits beside the feed
+- Linked moments are the social/archive trail of progress, while plan notes are the private project log
 
 ### Books (`/books`)
 
@@ -290,6 +312,9 @@ Most important models:
 - `Moment`
 - `MomentRevision`
 - `Attachment`
+- `Plan`
+- `PlanTask`
+- `PlanEntry`
 - `Book`
 - `BookAnnotation`
 - `Track`
@@ -301,9 +326,13 @@ Important relationships:
 
 - one `Moment` has many `Attachment`s
 - one `Moment` has many `MomentRevision`s
+- one `Moment` may belong to one `Plan`
 - `Moment` to `Category` is both:
   - a legacy `category_id` primary category link
   - a many-to-many relationship through `moment_folders`
+- one `Plan` has many `PlanTask`s
+- one `Plan` has many `PlanEntry`s
+- one `Plan` has many linked `Moment`s
 - `Book`, `Track`, and `VideoEntry` each belong to a `User` and optionally a `Category`
 - comments/annotations hang off their parent library entities
 
@@ -312,6 +341,7 @@ Important computed properties:
 - `Moment.assigned_categories`
 - `Moment.primary_category`
 - `Attachment.preview_asset_path`
+- `Attachment.original_asset_path`
 - `Attachment.poster_asset_path`
 - `Book.reader_asset_path`
 - `VideoEntry.preview_asset_path`
@@ -333,6 +363,8 @@ Key responsibilities:
 - create/edit/history for moments
 - recycle bin
 - footprints page
+- background-aware moment publishing
+- optional plan linking for moments
 
 Important helper functions in this file:
 
@@ -362,6 +394,17 @@ Responsibilities:
 - comments/annotations
 - library-specific preview preparation
 
+### `app/blueprints/plans.py`
+
+This blueprint owns the plans module.
+
+Responsibilities:
+
+- plan index and detail pages
+- create/edit plan flows
+- create plan tasks and note entries
+- merge plan notes and linked moments into one timeline
+
 ### `app/blueprints/auth.py`
 
 Small authentication blueprint:
@@ -378,6 +421,9 @@ Small JSON API surface used by the UI:
 - moment folder updates
 - soft delete
 - restore
+- attachment original upload endpoint
+- plan status toggle
+- plan task toggle
 
 The app is not API-first. These routes exist to support interactive UI pieces, not to expose a full client API.
 
@@ -413,8 +459,16 @@ Current behavior:
 - uploaded images are optimized and, when possible, resized/compressed
 - feed image tiles use preview assets instead of the raw original
 - older image attachments get previews generated lazily when encountered in feed rendering
+- image attachments can now keep a separate original asset and a separate display/preview asset
 
 This service exists primarily because raw phone images were large enough to hurt scroll performance.
+
+### `media_jobs.py`
+
+Responsibilities:
+
+- queue non-blocking preview generation work after feed/library requests
+- keep expensive image/video derivative work off the critical request path when possible
 
 ### `video_previews.py`
 
@@ -553,6 +607,8 @@ Most UI consistency comes from the `templates/includes/` directory:
 Main page templates:
 
 - `index.html`
+- `plans.html`
+- `plan_detail.html`
 - `books.html`
 - `book_detail.html`
 - `book_reader.html`
@@ -587,9 +643,13 @@ On page load it initializes:
 Main modules:
 
 - `composer.js`: publishing modal, attachment handling, citation search wiring
+- `background-publish.js`: non-blocking publish flow and original-image backfill
+- `background-publish-ui.js`: fixed publish progress/status UI
 - `feed.js`: feed-specific interactions
+- `image-upload-pipeline.js`: browser-side display-image preparation for fast publish mode
 - `media-viewer.js`: immersive preview overlay
 - `navigation.js`: sidebar, header interactions, panels, language switcher
+- `plans.js`: plan status/task interactions
 - `pwa.js`: service worker registration
 - `geolocation.js`: browser geolocation + reverse-geocode form binding
 - `library.js`: book/music/video module interactions
@@ -638,13 +698,27 @@ When an admin posts a moment with files:
 1. `main.create_moment()` receives `request.files`
 2. each file goes through `save_upload()` in `storage.py`
 3. an `Attachment` row is created
-4. if it is an image:
-   - `image_previews.py` may optimize the original
-   - generates a preview asset for feed rendering
-5. if it is a video:
+4. if it is an image, the publish flow now supports two modes:
+   - `fast`: publish first with a lighter display asset, then backfill the original in the background
+   - `original_priority`: upload the original first and generate display assets before success is returned
+5. image attachments can now keep:
+   - the display asset used in feed rendering
+   - a smaller preview asset
+   - the preserved original asset when available
+6. if it is a video:
    - `video_previews.py` may generate a browser-safe MP4 preview
    - generates a poster frame
-6. attachment metadata is committed to SQLite
+7. attachment metadata is committed to SQLite
+
+### Background publish flow
+
+The composer is no longer strictly blocking.
+
+Current behavior:
+
+- the UI can submit a moment in the background and return the user to the main feed
+- a floating status UI reports publishing, syncing originals, success, or failure
+- image original sync is page-scoped background work for now, not a resumable system upload
 
 ### Feed render flow
 
@@ -652,8 +726,8 @@ When the feed renders:
 
 1. moments are loaded with attachments
 2. `ensure_feed_media_previews()` may lazily backfill missing previews for older assets
-3. `moment_media_cluster.html` uses `attachment.preview_asset_path`
-4. the immersive media viewer opens the preview asset rather than always the raw original
+3. `moment_media_cluster.html` uses display/preview assets by default
+4. the immersive media viewer can expose the preserved original when one exists and is ready
 
 ### Library media flow
 
@@ -858,6 +932,19 @@ BRANCH=codex/release-YYYYMMDD[a-z] bash scripts/update-production.sh
 ### Success signal
 
 If the script ends with a healthy local HTTP response, the update is good.
+
+### Convenience release helper
+
+For local maintainers using the Windows workspace, the repo also includes:
+
+- `publish-preview-release.bat`
+
+This helper:
+
+- verifies the preview repo is clean
+- creates a dated `codex/release-YYYYMMDD` branch (with suffixes if needed)
+- pushes that branch
+- prints the exact server commands needed for the production switch
 
 ## 19. Important Constraints and Tradeoffs
 

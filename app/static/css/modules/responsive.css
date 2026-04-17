@@ -207,6 +207,16 @@
         align-items: stretch;
     }
 
+    .page-header.page-header--home,
+    .page-header.page-header--atlas,
+    .page-header.page-header--bookshelf,
+    .page-header.page-header--planshelf,
+    .page-header.page-header--music-library,
+    .page-header.page-header--video-library {
+        flex-direction: row;
+        align-items: center;
+    }
+
     .app-header {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -274,7 +284,9 @@
     .app-body.books-page .page-header--bookshelf,
     .page-header.page-header--planshelf,
     .page-header.page-header--music-library,
-    .page-header.page-header--video-library {
+    .page-header.page-header--video-library,
+    .page-header.page-header--home,
+    .page-header.page-header--atlas {
         padding: 10px;
         border-radius: 18px;
     }
@@ -283,16 +295,27 @@
     .app-body.books-page .bookshelf-header-bar,
     .plans-header-bar,
     .music-library-header-bar,
-    .video-library-header-bar {
+    .video-library-header-bar,
+    .home-header-bar,
+    .atlas-header-bar {
         align-items: center;
         gap: 12px;
+    }
+
+    .home-header-bar .page-description,
+    .atlas-header-bar .page-description {
+        margin: 4px 0 0;
+        font-size: 0.78rem;
+        line-height: 1.35;
     }
 
     .module-header-bar__title h1,
     .app-body.books-page .bookshelf-header-bar__title h1,
     .plans-header-bar__title h1,
     .music-library-header-bar__title h1,
-    .video-library-header-bar__title h1 {
+    .video-library-header-bar__title h1,
+    .home-header-bar__title h1,
+    .atlas-header-bar__title h1 {
         font-size: 1.12rem;
     }
 
@@ -402,16 +425,6 @@
         gap: 12px;
     }
 
-    .page-header.page-header--home {
-        width: 100%;
-        padding: 16px 14px;
-        gap: 12px;
-    }
-
-    .page-header.page-header--home h1 {
-        font-size: clamp(1.52rem, 6vw, 1.95rem);
-    }
-
     .moment-card:hover,
     .media-tile:hover,
     .media-card--document:hover,
@@ -482,12 +495,6 @@
         flex: 0 0 auto;
     }
 
-    .page-header--atlas {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
-
     .page-header--atlas .page-header__stats {
         width: auto;
         flex-wrap: wrap;
@@ -496,12 +503,6 @@
         padding-inline: 0;
         padding-bottom: 0;
         justify-content: flex-end;
-    }
-
-    .page-header--atlas h1 {
-        flex: 0 1 auto;
-        width: auto;
-        text-align: left;
     }
 
     .button,
@@ -517,7 +518,9 @@
     .app-body.books-page .page-header--bookshelf,
     .page-header.page-header--planshelf,
     .page-header.page-header--music-library,
-    .page-header.page-header--video-library {
+    .page-header.page-header--video-library,
+    .page-header.page-header--home,
+    .page-header.page-header--atlas {
         padding: 10px;
         gap: 7px;
     }
@@ -896,7 +899,8 @@
     }
 
     .composer-file-list {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(auto-fill, minmax(104px, 128px));
+        justify-content: flex-start;
     }
 
     .composer-disclosure__summary {
@@ -974,12 +978,15 @@
     }
 
     .composer-file-list {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(104px, 128px));
+        justify-content: flex-start;
         gap: 8px;
     }
 
-    .composer-file-card--compact .composer-file-card__preview {
-        border-radius: 14px;
+    .composer-file-card--compact .composer-file-card__preview,
+    .composer-file-card--add {
+        border-radius: 0;
+        box-shadow: none;
     }
 
     .composer-actions--sticky {

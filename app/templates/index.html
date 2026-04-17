@@ -11,17 +11,19 @@
 
 {% block content %}
 <section class="page-header page-header--home">
-    <div>
+    <div class="module-header-bar home-header-bar">
+        <div class="module-header-bar__title home-header-bar__title">
         <h1>{{ selected_folder_name }}</h1>
         {% if search_query %}
             <p class="page-description">{{ t('home.showing_results', count=result_count, query=search_query) }}</p>
         {% endif %}
-    </div>
-    <div class="page-header__stats">
-        <span class="stat-chip">{{ t('counts.items', count=total_count) }}</span>
-        {% if can_manage %}
-            <span class="stat-chip stat-chip--accent">{{ t('common.administrator') }}</span>
-        {% endif %}
+        </div>
+        <div class="module-header-bar__meta page-header__stats">
+            <span class="stat-chip">{{ t('counts.items', count=total_count) }}</span>
+            {% if can_manage %}
+                <span class="stat-chip stat-chip--accent">{{ t('common.administrator') }}</span>
+            {% endif %}
+        </div>
     </div>
 </section>
 

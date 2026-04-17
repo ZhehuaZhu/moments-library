@@ -10,6 +10,7 @@ const state = {
 };
 
 let activeRequest = null;
+const ORIGINAL_SYNC_CONCURRENCY = 3;
 
 export function isBackgroundPublishActive() {
     return activeRequest !== null;
@@ -89,8 +90,9 @@ async function syncOriginalImages(imageAttachmentIds, imageEntries) {
         error: missingBackfills ? "Some original images could not be matched for sync." : "",
     });
 
-    for (let index = 0; index < queue.length; index += 1) {
-        const item = queue[index];
+    let completedCount = 0;
+
+    async function uploadOriginal(item) {
         const uploadData = new FormData();
         uploadData.append("file", item.originalFile, item.originalFile.name);
 
@@ -103,13 +105,20 @@ async function syncOriginalImages(imageAttachmentIds, imageEntries) {
             failedCount += 1;
         }
 
+        completedCount += 1;
+
         setState({
             status: "syncing",
             progress: 100,
-            syncCompleted: index + 1,
-            syncTotal: queue.length,
+            syncCompleted: completedCount,
+            syncTotal: queue.length + missingBackfills,
             error: failedCount ? "Some original images could not be synced." : "",
         });
+    }
+
+    for (let index = 0; index < queue.length; index += ORIGINAL_SYNC_CONCURRENCY) {
+        const batch = queue.slice(index, index + ORIGINAL_SYNC_CONCURRENCY);
+        await Promise.all(batch.map((item) => uploadOriginal(item)));
     }
 
     return {

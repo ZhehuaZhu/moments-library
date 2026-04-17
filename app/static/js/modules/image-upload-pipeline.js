@@ -1,8 +1,9 @@
 import { extensionForFile } from "./composer-file-utils.js";
 
-const FAST_IMAGE_MAX_EDGE = 2560;
-const FAST_IMAGE_SKIP_EDGE = 1600;
-const FAST_IMAGE_SKIP_BYTES = 1.2 * 1024 * 1024;
+const FAST_IMAGE_MAX_EDGE = 2048;
+const FAST_IMAGE_SKIP_EDGE = 1400;
+const FAST_IMAGE_SKIP_BYTES = 0.9 * 1024 * 1024;
+const FAST_IMAGE_QUALITY = 0.84;
 const COMPRESSIBLE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
 
 function outputConfigForExtension(extension) {
@@ -91,7 +92,7 @@ async function compressImageFile(file) {
 
     const extension = extensionForFile(file);
     const output = outputConfigForExtension(extension);
-    const compressedBlob = await canvasToBlob(canvas, output.mimeType, 0.88);
+    const compressedBlob = await canvasToBlob(canvas, output.mimeType, FAST_IMAGE_QUALITY);
     if (compressedBlob.size >= file.size * 0.95 && scale === 1) {
         return null;
     }

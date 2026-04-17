@@ -215,10 +215,7 @@ export function createComposerFileController({
         }
 
         previewList.replaceChildren();
-        previewSection.hidden = selectedFiles.length === 0;
-        if (!selectedFiles.length) {
-            return;
-        }
+        previewSection.hidden = false;
 
         selectedFiles.forEach((entry, index) => {
             const article = document.createElement("article");
@@ -373,6 +370,16 @@ export function createComposerFileController({
 
             previewList.append(article);
         });
+
+        const addButton = document.createElement("button");
+        addButton.type = "button";
+        addButton.className = "composer-file-card composer-file-card--compact composer-file-card--add";
+        addButton.setAttribute("aria-label", t("composer.choose_media", {}, "Choose media"));
+        addButton.innerHTML = '<span class="composer-file-card__add-glyph" aria-hidden="true">+</span>';
+        addButton.addEventListener("click", () => {
+            triggerPicker(libraryInput);
+        }, { signal });
+        previewList.append(addButton);
     }
 
     function clearPointerSortState({ keepPreviewOrder = false } = {}) {
@@ -397,6 +404,7 @@ export function createComposerFileController({
     if (fileInput) {
         updateFileSummary(modal, selectedFiles.length);
     }
+    renderPreviewList();
 
     libraryInput?.addEventListener("change", () => {
         appendSelectedFiles(Array.from(libraryInput.files || []));

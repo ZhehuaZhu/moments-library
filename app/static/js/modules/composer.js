@@ -57,6 +57,8 @@ export function initComposerModal() {
     const quickActionButtons = modal.querySelectorAll("[data-composer-quick-action]");
     const panelCloseButtons = modal.querySelectorAll("[data-close-composer-panel]");
     const locationActionButton = modal.querySelector('[data-action="resolve-location"]');
+    const citationContentTool = modal.querySelector('[data-composer-content-tool="citation"]');
+    const locationContentTool = modal.querySelector('[data-composer-content-tool="location"]');
     const submitState = modal.querySelector("[data-composer-submit-state]");
     const imageUploadModeShell = modal.querySelector("[data-image-upload-mode-shell]");
     const imageUploadModeToggle = modal.querySelector("[data-image-upload-mode-toggle]");
@@ -103,6 +105,7 @@ export function initComposerModal() {
         closeComposerPanels();
         crossPostController.render();
         setSubmittingState(false);
+        syncContentToolVisibility();
         syncImageUploadModeUi();
     }
 
@@ -120,6 +123,17 @@ export function initComposerModal() {
         if (imageUploadModeToggle instanceof HTMLInputElement) {
             const isOriginalPriority = imageUploadModeField?.value === "original_priority";
             imageUploadModeToggle.checked = hasImages && isOriginalPriority;
+        }
+    }
+
+    function syncContentToolVisibility() {
+        if (citationContentTool instanceof HTMLElement && selectedCitationShell instanceof HTMLElement) {
+            citationContentTool.hidden = !selectedCitationShell.hidden;
+        }
+
+        const locationStatus = modal.querySelector("[data-location-status]");
+        if (locationContentTool instanceof HTMLElement && locationStatus instanceof HTMLElement) {
+            locationContentTool.hidden = !locationStatus.hidden && Boolean(locationStatus.textContent.trim());
         }
     }
 
@@ -230,7 +244,10 @@ export function initComposerModal() {
         citationTargetIdField,
         citationScopeButtons,
         onSelectionChange: () => crossPostController.render(),
-        onPickCitation: () => closeComposerPanels(),
+        onPickCitation: () => {
+            closeComposerPanels();
+            syncContentToolVisibility();
+        },
     });
 
     const openModal = (event) => {
@@ -361,10 +378,23 @@ export function initComposerModal() {
     }, { signal });
 
     bindLocationResolver(modal);
+    const locationStatus = modal.querySelector("[data-location-status]");
+    if (locationStatus instanceof HTMLElement) {
+        const locationObserver = new MutationObserver(syncContentToolVisibility);
+        locationObserver.observe(locationStatus, {
+            attributes: true,
+            childList: true,
+            characterData: true,
+            subtree: true,
+            attributeFilter: ["hidden"],
+        });
+        signal.addEventListener("abort", () => locationObserver.disconnect(), { once: true });
+    }
     citationController.renderSelectedCitation();
     crossPostController.render();
     closeComposerPanels();
     setSubmittingState(false);
+    syncContentToolVisibility();
     syncImageUploadModeUi();
 
     document.addEventListener("keydown", (event) => {
